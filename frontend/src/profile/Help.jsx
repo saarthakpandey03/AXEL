@@ -60,10 +60,10 @@ const Help = ({ onBack }) => {
                 flex
                 max-h-[calc(100dvh-32px)]
                 flex-col
-                bg-white
-                text-slate-900
-                dark:bg-[#202020]
-                dark:text-white
+                bg-[#FAF9F6]
+                text-[#1C1917]
+                dark:bg-[#181716]
+                dark:text-[#F5F3EF]
             "
         >
 
@@ -73,10 +73,10 @@ const Help = ({ onBack }) => {
                 className="
                     shrink-0
                     border-b
-                    border-slate-200
+                    border-[#E5E0D8]
                     px-5
                     py-4
-                    dark:border-slate-700
+                    dark:border-[#36322E]
                 "
             >
 
@@ -91,13 +91,14 @@ const Help = ({ onBack }) => {
                         px-3
                         py-2
                         text-sm
-                        text-slate-600
-                        transition
-                        hover:bg-slate-100
-                        hover:text-slate-900
-                        dark:text-slate-300
-                        dark:hover:bg-[#2b2b2b]
-                        dark:hover:text-white
+                        text-[#78716C]
+                        transition-colors
+                        hover:bg-[#EAE6DF]
+                        hover:text-[#1C1917]
+                        dark:text-[#9E9790]
+                        dark:hover:bg-[#2B2825]
+                        dark:hover:text-[#F5F3EF]
+                        cursor-pointer
                     "
                 >
                     <ArrowLeft size={18} />
@@ -116,10 +117,10 @@ const Help = ({ onBack }) => {
                                 items-center
                                 justify-center
                                 rounded-xl
-                                bg-blue-100
-                                text-blue-600
-                                dark:bg-blue-500/10
-                                dark:text-blue-400
+                                bg-[#E6F2F0]
+                                text-[#0F766E]
+                                dark:bg-[#182C29]
+                                dark:text-[#14B8A6]
                             "
                         >
                             <CircleHelp size={22} />
@@ -127,11 +128,11 @@ const Help = ({ onBack }) => {
 
                         <div>
 
-                            <h2 className="text-xl font-bold">
+                            <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F5F3EF]">
                                 Help & Support
                             </h2>
 
-                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                            <p className="text-sm text-[#78716C] dark:text-[#9E9790]">
                                 Learn more about AXEL
                             </p>
 
@@ -169,8 +170,10 @@ const Help = ({ onBack }) => {
                                     overflow-hidden
                                     rounded-2xl
                                     border
-                                    border-slate-200
-                                    dark:border-slate-700
+                                    border-[#E5E0D8]
+                                    bg-white
+                                    dark:border-[#36322E]
+                                    dark:bg-[#211F1D]
                                 "
                             >
 
@@ -188,13 +191,14 @@ const Help = ({ onBack }) => {
                                         px-4
                                         py-4
                                         text-left
-                                        transition
-                                        hover:bg-slate-50
-                                        dark:hover:bg-[#2b2b2b]
+                                        transition-colors
+                                        hover:bg-[#F3F1EC]
+                                        dark:hover:bg-[#2B2825]
+                                        cursor-pointer
                                     "
                                 >
 
-                                    <span className="text-sm font-semibold">
+                                    <span className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F3EF]">
                                         {faq.question}
                                     </span>
 
@@ -202,7 +206,8 @@ const Help = ({ onBack }) => {
                                         size={18}
                                         className={`
                                             shrink-0
-                                            text-slate-400
+                                            text-[#78716C]
+                                            dark:text-[#9E9790]
                                             transition-transform
                                             duration-200
                                             ${
@@ -220,14 +225,16 @@ const Help = ({ onBack }) => {
                                     <div
                                         className="
                                             border-t
-                                            border-slate-200
+                                            border-[#E5E0D8]
+                                            bg-[#FAF9F6]/60
                                             px-4
                                             py-4
                                             text-sm
-                                            leading-6
-                                            text-slate-500
-                                            dark:border-slate-700
-                                            dark:text-slate-400
+                                            leading-relaxed
+                                            text-[#78716C]
+                                            dark:border-[#36322E]
+                                            dark:bg-[#1A1816]/60
+                                            dark:text-[#9E9790]
                                         "
                                     >
                                         {faq.answer}

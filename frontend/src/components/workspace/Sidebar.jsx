@@ -12,6 +12,8 @@ const Sidebar = ({
     setRecentChats,
     onSelectChat,
     onLogout,
+    activeChatId,
+    onDeleteChat,
 }) => {
 
     return (
@@ -22,16 +24,20 @@ const Sidebar = ({
                 h-full
                 shrink-0
                 flex-col
-                bg-white
-                text-slate-900
+                axel-sidebar
+                bg-[#F3F1EC]
+                text-[#1C1917]
+                border-r
+                border-[#E5E0D8]
                 transition-all
-                duration-300
-                dark:bg-[#171717]
-                dark:text-white
+                duration-200
+                dark:bg-[#211F1D]
+                dark:text-[#F5F3EF]
+                dark:border-[#36322E]
                 ${
                     collapsed
                         ? "w-20"
-                        : "w-72"
+                        : "w-[260px]"
                 }
             `}
         >
@@ -41,7 +47,7 @@ const Sidebar = ({
             <SidebarHeader
                 collapsed={collapsed}
                 setCollapsed={setCollapsed}
-                 onSearch={onSearch}
+                onSearch={onSearch}
                 onNewChat={onNewChat}
                 mobile={mobile}
             />
@@ -54,6 +60,8 @@ const Sidebar = ({
                 recentChats={recentChats}
                 setRecentChats={setRecentChats}
                 onSelectChat={onSelectChat}
+                activeChatId={activeChatId}
+                onDeleteChat={onDeleteChat}
             />
 
 

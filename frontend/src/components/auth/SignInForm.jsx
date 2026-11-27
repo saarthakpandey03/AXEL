@@ -49,7 +49,6 @@ const SignInForm = () => {
                     : value,
         }));
 
-        // Remove server error when user starts typing again
         if (errors.server) {
             setErrors((prev) => ({
                 ...prev,
@@ -85,15 +84,17 @@ const SignInForm = () => {
 
         } catch (error) {
 
-            console.log(
-                "LOGIN ERROR:",
-                error.response?.data
-            );
+            const detail = error.response?.data?.detail;
+            const message = Array.isArray(detail)
+                ? detail.map((item) => item?.msg).filter(Boolean).join(", ")
+                : detail;
 
             setErrors({
-                server:
-                    error.response?.data?.detail ||
-                    "Login Failed",
+                server: message || (
+                    error.response
+                        ? "Login failed. Please check your email and password."
+                        : "Backend server is not reachable. Please try again later."
+                ),
             });
 
         } finally {
@@ -112,80 +113,46 @@ const SignInForm = () => {
 
         const validationErrors = {};
 
-
-        // Email
-
         if (formData.email.trim() === "") {
-
-            validationErrors.email =
-                "Email is required";
-
-        } else if (
-            !/\S+@\S+\.\S+/.test(
-                formData.email.trim()
-            )
-        ) {
-
-            validationErrors.email =
-                "Enter a valid email";
-
+            validationErrors.email = "Email is required";
+        } else if (!/\S+@\S+\.\S+/.test(formData.email.trim())) {
+            validationErrors.email = "Enter a valid email";
         }
 
-
-        // Password
-
-        if (
-            formData.password.trim() === ""
-        ) {
-
-            validationErrors.password =
-                "Password is required";
-
-        } else if (
-            formData.password.length < 8
-        ) {
-
-            validationErrors.password =
-                "Password must be at least 8 characters";
-
+        if (formData.password.trim() === "") {
+            validationErrors.password = "Password is required";
+        } else if (formData.password.length < 8) {
+            validationErrors.password = "Password must be at least 8 characters";
         }
-
 
         setErrors(validationErrors);
 
-        return (
-            Object.keys(validationErrors)
-                .length === 0
-        );
+        return Object.keys(validationErrors).length === 0;
     };
 
 
     return (
 
-        <div className="relative flex items-center justify-center lg:p-6">
+        <div className="relative flex w-full items-center justify-center lg:p-6">
 
             {/* =========================
-                Glass Card
+                Editorial Card
             ========================= */}
 
-            <div className="relative z-20 w-full max-w-lg rounded-[36px] border border-white/40 bg-white/75 p-10 shadow-[0_30px_80px_rgba(15,23,42,.12)] backdrop-blur-2xl">
+            <div className="axel-auth-card relative z-20 w-full max-w-lg rounded-[28px] border border-[#E5E0D8] bg-white p-7 shadow-sm transition-colors duration-300 dark:border-[#36322E] dark:bg-[#242220] sm:p-10">
 
-
-                <h2 className="text-4xl font-black tracking-tight text-slate-900">
+                <h2 className="text-3xl font-black tracking-tight text-[#1C1917] dark:text-[#F5F3EF]">
                     Welcome Back
                 </h2>
 
-
-                <p className="mt-3 text-lg leading-7 text-slate-500">
-                    Sign in to continue your AI workspace and access all your conversations.
+                <p className="mt-2.5 text-base leading-relaxed text-[#78716C] dark:text-[#9E9790]">
+                    Sign in to your minimal AI workspace and continue your conversations.
                 </p>
-
 
                 <form
                     onSubmit={handleSubmit}
-                    className="mt-10 space-y-6"
+                    className="mt-8 space-y-5"
                 >
-
 
                     {/* =========================
                         Email
@@ -195,25 +162,23 @@ const SignInForm = () => {
 
                         <label
                             htmlFor="email"
-                            className="mb-2 block text-sm font-semibold text-slate-700"
+                            className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4CECA]"
                         >
                             Email Address
                         </label>
 
-
-                        <div className="group flex h-14 items-center rounded-2xl border border-slate-200 bg-white/80 px-5 transition-all duration-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100 hover:border-blue-300">
+                        <div className="axel-auth-field group flex h-13 items-center rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] px-4 transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/20 dark:border-[#36322E] dark:bg-[#1E1C1A] dark:focus-within:border-[#14B8A6]">
 
                             <Mail
                                 size={18}
-                                className="shrink-0 text-slate-400 transition group-focus-within:text-blue-600"
+                                className="shrink-0 text-[#78716C] transition-colors group-focus-within:text-[#0F766E] dark:text-[#9E9790] dark:group-focus-within:text-[#14B8A6]"
                             />
-
 
                             <input
                                 id="email"
                                 type="email"
-                                placeholder="Enter your email"
-                                className="ml-3 w-full bg-transparent text-slate-700 outline-none placeholder:text-slate-400"
+                                placeholder="name@example.com"
+                                className="ml-3 w-full bg-transparent text-sm text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
                                 value={formData.email}
                                 name="email"
                                 onChange={handleChange}
@@ -221,13 +186,10 @@ const SignInForm = () => {
 
                         </div>
 
-
                         {errors.email && (
-
-                            <p className="mt-2 text-sm text-red-500">
+                            <p className="mt-1.5 text-xs text-red-500">
                                 {errors.email}
                             </p>
-
                         )}
 
                     </div>
@@ -241,19 +203,17 @@ const SignInForm = () => {
 
                         <label
                             htmlFor="password"
-                            className="mb-2 block text-sm font-semibold text-slate-700"
+                            className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4CECA]"
                         >
                             Password
                         </label>
 
-
-                        <div className="group flex h-14 items-center rounded-2xl border border-slate-200 bg-white/80 px-5 transition-all duration-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100 hover:border-blue-300">
+                        <div className="axel-auth-field group flex h-13 items-center rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] px-4 transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/20 dark:border-[#36322E] dark:bg-[#1E1C1A] dark:focus-within:border-[#14B8A6]">
 
                             <Lock
                                 size={18}
-                                className="shrink-0 text-slate-400 transition group-focus-within:text-blue-600"
+                                className="shrink-0 text-[#78716C] transition-colors group-focus-within:text-[#0F766E] dark:text-[#9E9790] dark:group-focus-within:text-[#14B8A6]"
                             />
-
 
                             <input
                                 id="password"
@@ -262,13 +222,12 @@ const SignInForm = () => {
                                         ? "text"
                                         : "password"
                                 }
-                                placeholder="Enter your password"
-                                className="ml-3 w-full bg-transparent text-slate-700 outline-none placeholder:text-slate-400"
+                                placeholder="Enter password"
+                                className="ml-3 w-full bg-transparent text-sm text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
                                 value={formData.password}
                                 name="password"
                                 onChange={handleChange}
                             />
-
 
                             <button
                                 type="button"
@@ -278,26 +237,21 @@ const SignInForm = () => {
                                             !prev
                                     )
                                 }
-                                className="ml-2 shrink-0 text-slate-400 hover:text-slate-700"
+                                className="ml-2 shrink-0 text-[#78716C] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:text-[#F5F3EF]"
                             >
-
                                 {showPassword ? (
                                     <EyeOff size={18} />
                                 ) : (
                                     <Eye size={18} />
                                 )}
-
                             </button>
 
                         </div>
 
-
                         {errors.password && (
-
-                            <p className="mt-2 text-sm text-red-500">
+                            <p className="mt-1.5 text-xs text-red-500">
                                 {errors.password}
                             </p>
-
                         )}
 
                     </div>
@@ -307,28 +261,22 @@ const SignInForm = () => {
                         Remember + Forgot
                     ========================= */}
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between text-xs sm:text-sm">
 
-                        <label className="flex items-center gap-3 text-sm text-slate-600">
-
+                        <label className="flex items-center gap-2 text-[#78716C] dark:text-[#9E9790]">
                             <input
                                 type="checkbox"
-                                className="h-4 w-4 rounded accent-blue-600"
-                                checked={
-                                    formData.remember
-                                }
+                                className="h-4 w-4 rounded border-[#E5E0D8] accent-[#0F766E] dark:border-[#36322E]"
+                                checked={formData.remember}
                                 name="remember"
                                 onChange={handleChange}
                             />
-
                             Remember me
-
                         </label>
-
 
                         <Link
                             to="/forgot-password"
-                            className="font-medium text-blue-600 transition hover:text-blue-700"
+                            className="font-medium text-[#0F766E] transition hover:text-[#0D645D] dark:text-[#14B8A6] dark:hover:text-[#2DD4BF]"
                         >
                             Forgot Password?
                         </Link>
@@ -341,13 +289,9 @@ const SignInForm = () => {
                     ========================= */}
 
                     {errors.server && (
-
-                        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-
+                        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
                             {errors.server}
-
                         </div>
-
                     )}
 
 
@@ -358,23 +302,16 @@ const SignInForm = () => {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="group flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-slate-900 text-base font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-blue-600 hover:shadow-[0_20px_40px_rgba(37,99,235,.35)] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="axel-auth-submit group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#0D645D] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]"
                     >
-
-                        {loading
-                            ? "Signing In..."
-                            : "Continue"}
-
+                        {loading ? "Signing In..." : "Continue"}
 
                         {!loading && (
-
                             <ArrowRight
-                                size={18}
-                                className="transition-transform duration-300 group-hover:translate-x-1"
+                                size={17}
+                                className="transition-transform duration-200 group-hover:translate-x-1"
                             />
-
                         )}
-
                     </button>
 
                 </form>
@@ -384,16 +321,12 @@ const SignInForm = () => {
                     Divider
                 ========================= */}
 
-                <div className="my-8 flex items-center">
-
-                    <div className="h-px flex-1 bg-slate-200" />
-
-                    <span className="mx-5 text-xs font-semibold tracking-[3px] text-slate-400">
-                        OR CONTINUE WITH
+                <div className="my-7 flex items-center">
+                    <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
+                    <span className="mx-4 text-[11px] font-semibold tracking-wider uppercase text-[#78716C] dark:text-[#9E9790]">
+                        OR
                     </span>
-
-                    <div className="h-px flex-1 bg-slate-200" />
-
+                    <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
                 </div>
 
 
@@ -402,21 +335,17 @@ const SignInForm = () => {
                 <SocialLogin />
 
 
-                {/* Sign Up */}
+                {/* Sign Up Link */}
 
-                <p className="mt-8 text-center text-slate-500">
-
+                <p className="mt-7 text-center text-xs sm:text-sm text-[#78716C] dark:text-[#9E9790]">
                     Don't have an account?{" "}
-
                     <Link
                         to="/signup"
-                        className="font-semibold text-blue-600 transition hover:text-blue-700"
+                        className="font-semibold text-[#0F766E] transition hover:text-[#0D645D] dark:text-[#14B8A6] dark:hover:text-[#2DD4BF]"
                     >
                         Create Account
                     </Link>
-
                 </p>
-
 
                 {/* Footer */}
 

@@ -1,16 +1,23 @@
 import os
+import asyncio
+import time
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 from openai import OpenAI
 
 from backend.memory.conversation import (
     add_message,
     build_context
 )
+from backend.core.session import get_loaded_collections
+from backend.core.rag import ask_question
+from backend.core.provider_fallback import generate_with_gemini_fallback
+from backend.core.voice_models import generate_voice_gemini
 
 
 # =========================================================
@@ -47,7 +54,11 @@ groq_client = None
 if gemini_api_key:
 
     gemini_client = genai.Client(
-        api_key=gemini_api_key
+        api_key=gemini_api_key,
+        http_options=types.HttpOptions(
+            timeout=90_000,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
     )
 
 
@@ -84,6 +95,7 @@ Current date and time:
 
 Use the previous conversation only when it is relevant.
 If the current question is unrelated, answer it independently.
+Respond in the same language and script as the user's latest message. For mixed-language messages, respond naturally using the same language mix. Do not translate unless asked.
 
 IMPORTANT:
 
@@ -111,7 +123,9 @@ async def chat(
     session_id: str,
     question: str,
     provider: str = "gemini",
-    model: str | None = None
+    model: str | None = None,
+    attachment: dict | None = None,
+    voice_mode: bool = False,
 ):
 
     provider = provider.lower().strip()
@@ -139,6 +153,18 @@ async def chat(
 
         raise ValueError(
             f"Unsupported provider: {provider}"
+        )
+
+    # Use the existing RAG path whenever this session has indexed sources.
+    # This also lets a document instruction use the document just uploaded.
+    if await get_loaded_collections(session_id):
+        return await ask_question(
+            session_id=session_id,
+            question=question,
+            provider=provider,
+            model=model,
+            attachment=attachment,
+            voice_mode=voice_mode,
         )
 
 
@@ -174,161 +200,66 @@ async def chat(
     )
 
 
-    # =====================================================
-    # GEMINI
-    # =====================================================
+    selected_model = model or DEFAULT_MODELS[provider]
+    if provider == "gemini" and gemini_client is None:
+        raise RuntimeError("GEMINI_API_KEY is not configured.")
+    if provider == "groq" and groq_client is None:
+        raise RuntimeError("GROQ_API_KEY is not configured.")
 
-    if provider == "gemini":
-
-        if gemini_client is None:
-
-            raise RuntimeError(
-                "GEMINI_API_KEY is not configured."
-            )
-
-
-        selected_model = (
-            model
-            or DEFAULT_MODELS["gemini"]
+    async def call_gemini():
+        started = time.monotonic()
+        print(f"[AXEL] Gemini request started | model={selected_model}")
+        response = await asyncio.to_thread(
+            gemini_client.models.generate_content,
+            model=selected_model,
+            contents=final_prompt,
         )
-
-
+        answer = (getattr(response, "text", None) or "").strip()
+        if not answer:
+            raise RuntimeError("Gemini returned an empty response.")
         print(
-            f"[AXEL] Gemini request | "
-            f"model={selected_model}"
+            "[AXEL] Gemini request completed | "
+            f"duration_seconds={time.monotonic() - started:.2f} "
+            f"response_characters={len(answer)}"
         )
+        return answer
 
-
-        try:
-
-            response = (
-                gemini_client
-                .models
-                .generate_content(
-                    model=selected_model,
-                    contents=final_prompt
-                )
-            )
-
-
-            answer = getattr(
-                response,
-                "text",
-                None
-            )
-
-
-            if not answer:
-
-                raise RuntimeError(
-                    "Gemini returned an empty response."
-                )
-
-
-            answer = answer.strip()
-
-
-            if not answer:
-
-                raise RuntimeError(
-                    "Gemini returned an empty response."
-                )
-
-
-        except Exception as e:
-
-            print("\n========== GEMINI ERROR ==========")
-            print(f"Type: {type(e).__name__}")
-            print(f"Message: {str(e)}")
-            print("==================================\n")
-
-            raise RuntimeError(
-                f"Gemini request failed: {str(e)}"
-            )
-
-
-    # =====================================================
-    # GROQ
-    # =====================================================
-
-    elif provider == "groq":
-
-        if groq_client is None:
-
-            raise RuntimeError(
-                "GROQ_API_KEY is not configured."
-            )
-
-
-        selected_model = (
-            model
-            or DEFAULT_MODELS["groq"]
+    async def call_voice_gemini(voice_model):
+        response = await asyncio.to_thread(
+            gemini_client.models.generate_content,
+            model=voice_model,
+            contents=final_prompt,
         )
+        answer = (getattr(response, "text", None) or "").strip()
+        if not answer:
+            raise RuntimeError("Gemini returned an empty response.")
+        return answer
 
+    async def call_groq(groq_model):
+        response = await asyncio.to_thread(
+            groq_client.chat.completions.create,
+            model=groq_model,
+            messages=[
+                {"role": "system", "content": "You are AXEL, an intelligent and helpful AI assistant."},
+                {"role": "user", "content": final_prompt},
+            ],
+        )
+        answer = (response.choices[0].message.content or "").strip()
+        if not answer:
+            raise RuntimeError("Groq returned an empty response.")
+        return answer
 
-        print("\n========== GROQ DEBUG ==========")
-        print("Provider:", provider)
-        print("Final model:", selected_model)
-        print("================================\n")
-
-
-        try:
-
-            response = groq_client.chat.completions.create(
-
-                model=selected_model,
-
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are AXEL, an intelligent "
-                            "and helpful AI assistant."
-                        )
-                    },
-                    {
-                        "role": "user",
-                        "content": final_prompt
-                    }
-                ]
-            )
-
-
-            answer = (
-                response
-                .choices[0]
-                .message
-                .content
-            )
-
-
-            if not answer:
-
-                raise RuntimeError(
-                    "Groq returned an empty response."
-                )
-
-
-            answer = answer.strip()
-
-
-            if not answer:
-
-                raise RuntimeError(
-                    "Groq returned an empty response."
-                )
-
-
-        except Exception as e:
-
-            print("\n========== GROQ ERROR ==========")
-            print(f"Type: {type(e).__name__}")
-            print(f"Message: {str(e)}")
-            print("================================\n")
-
-            raise RuntimeError(
-                f"Groq request failed: {str(e)}"
-            )
+    if voice_mode and provider == "gemini":
+        answer, _actual_model = await generate_voice_gemini(call_voice_gemini)
+    else:
+        answer, _final_provider = await generate_with_gemini_fallback(
+        primary_provider=provider,
+        primary_model=selected_model,
+        gemini_call=call_gemini,
+        groq_call=call_groq,
+        groq_model=DEFAULT_MODELS["groq"],
+        secrets=(gemini_api_key or "", groq_api_key or ""),
+        )
 
 
     # =====================================================
@@ -338,7 +269,8 @@ async def chat(
     await add_message(
         session_id=session_id,
         role="user",
-        content=question
+        content=question,
+        attachment=attachment,
     )
 
 

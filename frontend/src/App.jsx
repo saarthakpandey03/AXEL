@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Landing from "./pages/Landing.jsx";
@@ -27,14 +26,6 @@ function PublicRoute({ children }) {
 }
 
 function App() {
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", true);
-
-    document.documentElement.classList.toggle("light", false);
-
-    document.documentElement.style.colorScheme = "dark";
-  }, []);
-
   return (
     <Routes>
       <Route path="/" element={<Landing />} />

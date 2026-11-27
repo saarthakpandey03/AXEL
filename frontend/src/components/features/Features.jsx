@@ -17,12 +17,12 @@ const features = [
     id: "chat-pdfs",
     title: "Chat with PDFs",
     description:
-      "Upload any PDF and ask questions. AXEL understands and answers instantly.",
+      "Upload any PDF and ask questions. AXEL extracts text, understands tables and answers instantly.",
     icon: FileText,
-    iconColor: "#8B7CFF",
-    iconBg: "#EEEBFF",
-    darkIconColor: "#A99FFF",
-    darkIconBg: "#29234A",
+    iconColor: "#0F766E",
+    iconBg: "#E6F2F0",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#182C29",
     grid: {
       colStart: 1,
       colSpan: 9,
@@ -35,12 +35,12 @@ const features = [
     id: "github-repos",
     title: "GitHub repositories",
     description:
-      "Understand any codebase within seconds. Get insights, explanations and summaries.",
+      "Understand codebases in depth. Get file-by-file explanations, architecture insights and summaries.",
     icon: Code2,
-    iconColor: "#22B37A",
-    iconBg: "#E6F8EF",
-    darkIconColor: "#45D99A",
-    darkIconBg: "#16382B",
+    iconColor: "#0F766E",
+    iconBg: "#E6F2F0",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#182C29",
     grid: {
       colStart: 10,
       colSpan: 9,
@@ -53,12 +53,12 @@ const features = [
     id: "websites",
     title: "Websites",
     description:
-      "Analyze any website, documentation or blog. Get key information in seconds.",
+      "Analyze documentation, blogs and web pages. Extract structured takeaways in seconds.",
     icon: Globe,
-    iconColor: "#3B82F6",
-    iconBg: "#EAF1FF",
-    darkIconColor: "#60A5FA",
-    darkIconBg: "#172F52",
+    iconColor: "#0F766E",
+    iconBg: "#E6F2F0",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#182C29",
     grid: {
       colStart: 19,
       colSpan: 6,
@@ -71,12 +71,12 @@ const features = [
     id: "youtube",
     title: "YouTube videos",
     description:
-      "Chat with long videos using transcripts. Ask anything.",
+      "Chat with long video transcripts without watching the entire video.",
     icon: FaYoutube,
-    iconColor: "#EF4444",
-    iconBg: "#FDECEC",
+    iconColor: "#991B1B",
+    iconBg: "#FDF2F2",
     darkIconColor: "#F87171",
-    darkIconBg: "#4A2020",
+    darkIconBg: "#3A1B1B",
     grid: {
       colStart: 1,
       colSpan: 6,
@@ -89,12 +89,12 @@ const features = [
     id: "images",
     title: "Images",
     description:
-      "Extract insights from charts, screenshots and diagrams.",
+      "Extract insights from screenshots, diagrams and visual notes with multimodal vision.",
     icon: ImageIcon,
-    iconColor: "#A855F7",
-    iconBg: "#F5EBFF",
-    darkIconColor: "#C084FC",
-    darkIconBg: "#352044",
+    iconColor: "#0F766E",
+    iconBg: "#EAE6DF",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#2B2825",
     grid: {
       colStart: 7,
       colSpan: 6,
@@ -107,12 +107,12 @@ const features = [
     id: "folders",
     title: "Folders",
     description:
-      "Upload complete folders and search across all files instantly.",
+      "Upload entire document directories and query across all your files simultaneously.",
     icon: Folder,
-    iconColor: "#F59E0B",
-    iconBg: "#FEF3E2",
+    iconColor: "#B45309",
+    iconBg: "#FEF3C7",
     darkIconColor: "#FBBF24",
-    darkIconBg: "#493716",
+    darkIconBg: "#3D2B10",
     grid: {
       colStart: 13,
       colSpan: 6,
@@ -125,12 +125,12 @@ const features = [
     id: "ai-chat",
     title: "AI Chat",
     description:
-      "Multi-turn conversations with memory and context. AXEL remembers.",
+      "Multi-turn conversations with memory and context. AXEL remembers what you discussed.",
     icon: MessageCircle,
-    iconColor: "#14B8A6",
-    iconBg: "#E7FAF7",
-    darkIconColor: "#2DD4BF",
-    darkIconBg: "#153C38",
+    iconColor: "#0F766E",
+    iconBg: "#E6F2F0",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#182C29",
     grid: {
       colStart: 1,
       colSpan: 8,
@@ -143,12 +143,12 @@ const features = [
     id: "rag-powered",
     title: "RAG Powered",
     description:
-      "Advanced Retrieval Augmented Generation for accurate answers.",
+      "Hybrid semantic search and grounded retrieval to avoid hallucinations.",
     icon: Layers,
-    iconColor: "#3B82F6",
-    iconBg: "#EAF1FF",
-    darkIconColor: "#60A5FA",
-    darkIconBg: "#172F52",
+    iconColor: "#0F766E",
+    iconBg: "#EAE6DF",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#2B2825",
     grid: {
       colStart: 9,
       colSpan: 8,
@@ -159,14 +159,14 @@ const features = [
 
   {
     id: "lightning-fast",
-    title: "Lightning Fast",
+    title: "Fast Reasoning",
     description:
-      "Optimized for speed so you get answers in real-time.",
+      "Optimized latency and stream-friendly responses designed for focused work.",
     icon: Zap,
-    iconColor: "#A855F7",
-    iconBg: "#F5EBFF",
-    darkIconColor: "#C084FC",
-    darkIconBg: "#352044",
+    iconColor: "#0F766E",
+    iconBg: "#E6F2F0",
+    darkIconColor: "#14B8A6",
+    darkIconBg: "#182C29",
     grid: {
       colStart: 17,
       colSpan: 8,
@@ -176,10 +176,6 @@ const features = [
   },
 ];
 
-
-// =====================================================
-// FEATURE CARD
-// =====================================================
 
 function FeatureCard({ feature }) {
 
@@ -204,22 +200,22 @@ function FeatureCard({ feature }) {
         min-h-[220px]
         flex-col
         overflow-hidden
-        rounded-[28px]
+        rounded-[26px]
         border
-        border-slate-200
+        border-[#E5E0D8]
         bg-white
-        p-8
+        p-7
         transition-all
-        duration-500
+        duration-300
 
-        hover:-translate-y-2
-        hover:border-blue-200
-        hover:shadow-[0_20px_60px_rgba(59,130,246,.10)]
+        hover:-translate-y-1
+        hover:border-[#0F766E]/40
+        hover:shadow-[0_12px_32px_rgba(28,25,23,0.06)]
 
-        dark:border-slate-800
-        dark:bg-[#202020]
-        dark:hover:border-blue-900
-        dark:hover:shadow-[0_20px_60px_rgba(37,99,235,.16)]
+        dark:border-[#36322E]
+        dark:bg-[#242220]
+        dark:hover:border-[#14B8A6]/40
+        dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.3)]
       "
       style={{
         gridColumn: `${colStart} / span ${colSpan}`,
@@ -227,49 +223,24 @@ function FeatureCard({ feature }) {
       }}
     >
 
-      {/* Glow */}
-
-      <div
-        className="
-          absolute
-          -right-20
-          -top-20
-          h-56
-          w-56
-          rounded-full
-          bg-blue-500/5
-          blur-[90px]
-          opacity-0
-          transition-all
-          duration-700
-          group-hover:opacity-100
-
-          dark:bg-blue-400/10
-        "
-      />
-
-
       {/* Icon */}
 
       <div
         className="
           relative
-          mb-6
+          mb-5
           flex
-          h-16
-          w-16
+          h-13
+          w-13
           items-center
           justify-center
-          rounded-2xl
-          transition-all
-          duration-300
-          group-hover:scale-110
-          group-hover:rotate-6
+          rounded-xl
+          transition-transform
+          duration-200
+          group-hover:scale-105
         "
         style={{
-          "--icon-bg": feature.iconBg,
-          "--dark-icon-bg": feature.darkIconBg,
-          backgroundColor: "var(--icon-bg)",
+          backgroundColor: feature.iconBg,
         }}
       >
 
@@ -290,11 +261,11 @@ function FeatureCard({ feature }) {
         </style>
 
         <div
-          className={`feature-bg-${feature.id} absolute inset-0 rounded-2xl`}
+          className={`feature-bg-${feature.id} absolute inset-0 rounded-xl`}
         />
 
         <Icon
-          size={30}
+          size={24}
           strokeWidth={2}
           className={`feature-icon-${feature.id} relative z-10`}
         />
@@ -307,11 +278,11 @@ function FeatureCard({ feature }) {
       <h3
         className="
           relative
-          mb-3
-          text-2xl
+          mb-2
+          text-xl
           font-bold
-          text-slate-900
-          dark:text-white
+          text-[#1C1917]
+          dark:text-[#F5F3EF]
         "
       >
         {feature.title}
@@ -324,10 +295,10 @@ function FeatureCard({ feature }) {
         className="
           relative
           flex-1
-          text-[15px]
-          leading-7
-          text-slate-500
-          dark:text-slate-400
+          text-sm
+          leading-relaxed
+          text-[#78716C]
+          dark:text-[#9E9790]
         "
       >
         {feature.description}
@@ -339,28 +310,27 @@ function FeatureCard({ feature }) {
       <div
         className="
           relative
-          mt-8
+          mt-6
           flex
-          translate-y-3
           items-center
-          gap-2
+          gap-1.5
+          text-xs
           font-semibold
-          text-blue-600
+          text-[#0F766E]
           opacity-0
           transition-all
-          duration-300
-          group-hover:translate-y-0
+          duration-200
           group-hover:opacity-100
 
-          dark:text-blue-400
+          dark:text-[#14B8A6]
         "
       >
 
         <span>
-          Learn More
+          Explore
         </span>
 
-        <ArrowRight size={18} />
+        <ArrowRight size={14} />
 
       </div>
 
@@ -369,24 +339,21 @@ function FeatureCard({ feature }) {
 }
 
 
-// =====================================================
-// MAIN
-// =====================================================
-
 export default function AxelFeaturesGrid() {
 
   return (
 
     <section
+      id="features"
       className="
         w-full
-        bg-[#F7F8FA]
+        bg-[#F3F1EC]
         px-5
         py-20
         transition-colors
         duration-300
 
-        dark:bg-[#171717]
+        dark:bg-[#211F1D]
 
         sm:px-6
         sm:py-24
@@ -399,7 +366,7 @@ export default function AxelFeaturesGrid() {
             display: grid;
             grid-template-columns: repeat(24, minmax(0, 1fr));
             grid-auto-rows: minmax(210px, auto);
-            gap: 1.35rem;
+            gap: 1.25rem;
           }
 
           @media (max-width: 1279px) {
@@ -440,31 +407,31 @@ export default function AxelFeaturesGrid() {
               items-center
               gap-2
               rounded-full
-              bg-blue-100
-              px-5
-              py-2
-              text-sm
+              border
+              border-[#0F766E]/20
+              bg-[#E6F2F0]
+              px-4
+              py-1.5
+              text-xs
               font-semibold
-              tracking-wide
-              text-blue-600
+              tracking-wider
+              text-[#0F766E]
 
-              dark:bg-blue-500/10
-              dark:text-blue-400
+              dark:border-[#14B8A6]/25
+              dark:bg-[#182C29]
+              dark:text-[#14B8A6]
             "
           >
-
             <span
               className="
-                h-2
-                w-2
+                h-1.5
+                w-1.5
                 rounded-full
-                bg-blue-600
-                dark:bg-blue-400
+                bg-[#0F766E]
+                dark:bg-[#14B8A6]
               "
             />
-
-            FEATURES
-
+            CAPABILITIES
           </span>
 
         </div>
@@ -474,24 +441,24 @@ export default function AxelFeaturesGrid() {
 
         <h2
           className="
-            mt-7
+            mt-5
             text-center
-            text-4xl
+            text-3xl
             font-black
             tracking-tight
-            text-slate-900
+            text-[#1C1917]
             transition-colors
             duration-300
 
-            dark:text-white
+            dark:text-[#F5F3EF]
 
-            sm:text-5xl
-            lg:text-6xl
+            sm:text-4xl
+            lg:text-5xl
           "
         >
           Everything you can do with{" "}
 
-          <span className="text-blue-600 dark:text-blue-400">
+          <span className="text-[#0F766E] dark:text-[#14B8A6]">
             AXEL
           </span>
 
@@ -503,28 +470,27 @@ export default function AxelFeaturesGrid() {
         <p
           className="
             mx-auto
-            mt-7
-            max-w-3xl
+            mt-4
+            max-w-2xl
             text-center
             text-base
-            leading-7
-            text-slate-500
+            leading-relaxed
+            text-[#78716C]
 
-            dark:text-slate-400
+            dark:text-[#9E9790]
 
             sm:text-lg
-            sm:leading-8
           "
         >
           Chat with PDFs, GitHub repositories, websites,
-          YouTube videos, images and folders using one
-          intelligent AI workspace.
+          YouTube videos, images and folders in one calm,
+          unified workspace.
         </p>
 
 
         {/* Bento Grid */}
 
-        <div className="bento-grid mt-14 sm:mt-20">
+        <div className="bento-grid mt-12 sm:mt-16">
 
           {features.map((feature) => (
 

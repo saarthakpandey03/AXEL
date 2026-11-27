@@ -177,17 +177,18 @@ const ProfileSection = () => {
                                     w-full
                                     rounded-lg
                                     border
-                                    border-slate-200
-                                    bg-white
+                                    border-[#E5E0D8]
+                                    bg-[#FAF9F6]
                                     px-3
                                     py-2
                                     text-sm
-                                    text-slate-900
+                                    text-[#1C1917]
                                     outline-none
-                                    focus:border-blue-500
-                                    dark:border-slate-700
-                                    dark:bg-slate-800
-                                    dark:text-white
+                                    focus:border-[#0F766E]
+                                    dark:border-[#36322E]
+                                    dark:bg-[#1E1C1A]
+                                    dark:text-[#F5F3EF]
+                                    dark:focus:border-[#14B8A6]
                                 "
                             />
                         ) : (
@@ -195,8 +196,8 @@ const ProfileSection = () => {
                                 className="
                                     mt-1
                                     text-sm
-                                    text-slate-900
-                                    dark:text-white
+                                    text-[#1C1917]
+                                    dark:text-[#F5F3EF]
                                 "
                             >
                                 {userName}
@@ -211,13 +212,17 @@ const ProfileSection = () => {
                             onClick={saveName}
                             className="
                                 rounded-lg
-                                bg-blue-600
+                                bg-[#0F766E]
                                 px-3
                                 py-2
                                 text-xs
                                 font-semibold
                                 text-white
-                                hover:bg-blue-700
+                                hover:bg-[#0D655E]
+                                dark:bg-[#14B8A6]
+                                dark:text-[#181716]
+                                dark:hover:bg-[#0D9488]
+                                cursor-pointer
                             "
                         >
                             Save
@@ -235,8 +240,11 @@ const ProfileSection = () => {
                                 py-2
                                 text-xs
                                 font-medium
-                                text-blue-500
-                                hover:bg-blue-500/10
+                                text-[#0F766E]
+                                hover:bg-[#0F766E]/10
+                                dark:text-[#14B8A6]
+                                dark:hover:bg-[#14B8A6]/10
+                                cursor-pointer
                             "
                         >
                             Edit

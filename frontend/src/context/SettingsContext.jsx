@@ -52,35 +52,19 @@ export const SettingsProvider = ({ children }) => {
 
     useEffect(() => {
         const root = document.documentElement;
-
-        // Remove previous theme classes
-        root.classList.remove("dark", "light");
-
-        // Apply selected theme
-        if (theme === "dark") {
-            root.classList.add("dark");
+        const media = window.matchMedia("(prefers-color-scheme: dark)");
+        const applyTheme = () => {
+            const isDark = theme === "dark" || (theme === "system" && media.matches);
+            root.classList.toggle("dark", isDark);
+            root.classList.toggle("light", !isDark);
+            root.style.colorScheme = isDark ? "dark" : "light";
+        };
+        applyTheme();
+        localStorage.setItem("axel_theme", theme);
+        if (theme === "system") {
+            media.addEventListener("change", applyTheme);
+            return () => media.removeEventListener("change", applyTheme);
         }
-
-        else if (theme === "light") {
-            root.classList.add("light");
-        }
-
-        else {
-            // System theme
-            const prefersDark = window.matchMedia(
-                "(prefers-color-scheme: dark)"
-            ).matches;
-
-            root.classList.add(
-                prefersDark ? "dark" : "light"
-            );
-        }
-
-        localStorage.setItem(
-            "axel_theme",
-            theme
-        );
-
     }, [theme]);
 
 

@@ -1,9 +1,27 @@
 import os
 import uuid
+import logging
+import re
 
 import chromadb
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
+
+logger = logging.getLogger(__name__)
+
+EMBEDDING_MODEL = "gemini-embedding-001"
+EMBEDDING_DIMENSION = 3072
+COLLECTION_VERSION = "gemini_embedding_001_3072_v1"
+
+
+class EmbeddingMigrationRequiredError(RuntimeError):
+    pass
+
+
+def versioned_collection_name(name: str) -> str:
+    suffix = f"_{COLLECTION_VERSION}"
+    return name if name.endswith(suffix) else f"{name}{suffix}"
 
 
 # =========================================================
@@ -80,7 +98,8 @@ def get_collection(
 # =========================================================
 
 def create_embeddings(
-    texts: list[str]
+    texts: list[str],
+    task_type: str = "RETRIEVAL_DOCUMENT",
 ):
 
     if not texts:
@@ -99,9 +118,13 @@ def create_embeddings(
 
     response = client.models.embed_content(
 
-        model="gemini-embedding-001",
+        model=EMBEDDING_MODEL,
 
-        contents=texts
+        contents=texts,
+        config=types.EmbedContentConfig(
+            task_type=task_type,
+            output_dimensionality=EMBEDDING_DIMENSION,
+        ),
 
     )
 
@@ -109,10 +132,19 @@ def create_embeddings(
     embeddings = []
 
 
-    for embedding in response.embeddings:
+    for index, embedding in enumerate(response.embeddings):
+        values = list(embedding.values or [])
+        if len(values) != EMBEDDING_DIMENSION:
+            raise ValueError(
+                f"Embedding {index} has dimension {len(values)}; "
+                f"expected {EMBEDDING_DIMENSION} from {EMBEDDING_MODEL}."
+            )
+        embeddings.append(values)
 
-        embeddings.append(
-            embedding.values
+    if len(embeddings) != len(texts):
+        raise ValueError(
+            f"Embedding count mismatch: received {len(embeddings)} "
+            f"for {len(texts)} text chunks."
         )
 
 
@@ -127,7 +159,9 @@ def create_vector_db(
     chunks,
     model=None,
     collection_name: str = "default",
-    session_id: str = ""
+    session_id: str = "",
+    filename: str = "",
+    file_type: str = "",
 ):
 
     if not chunks:
@@ -139,8 +173,21 @@ def create_vector_db(
         return None
 
 
-    collection = get_collection(
-        collection_name
+    legacy_name = collection_name
+    collection_name = versioned_collection_name(collection_name)
+    client = get_client()
+    existing = {getattr(item, "name", str(item)) for item in client.list_collections()}
+    if legacy_name in existing and collection_name not in existing:
+        logger.warning(
+            "Embedding collection migration: preserving legacy collection '%s'; "
+            "new vectors will use '%s'. Re-index legacy documents from source files.",
+            legacy_name,
+            collection_name,
+        )
+    collection = client.get_or_create_collection(
+        name=collection_name,
+        embedding_function=None,
+        metadata={"embedding_model": EMBEDDING_MODEL, "embedding_dimension": EMBEDDING_DIMENSION},
     )
 
 
@@ -180,6 +227,9 @@ def create_vector_db(
     documents = []
 
     metadatas = []
+    current_page = None
+    current_slide = None
+    current_sheet = None
 
 
     for i, chunk in enumerate(chunks):
@@ -194,30 +244,49 @@ def create_vector_db(
         )
 
 
-        metadatas.append(
-            {
-                "document_id": document_id,
-                "session_id": session_id,
-                "source": collection_name
-            }
-        )
+        metadata = {
+            "document_id": document_id,
+            "session_id": session_id,
+            "source": collection_name,
+            "filename": filename or "",
+            "file_type": file_type or "",
+        }
+        page = re.search(r"\[Page\s+(\d+)\]", chunk, re.IGNORECASE)
+        slide = re.search(r"\[Slide\s+(\d+)\]", chunk, re.IGNORECASE)
+        sheet = re.search(r"\[Sheet:\s*([^\]]+)\]", chunk, re.IGNORECASE)
+        if page:
+            current_page = int(page.group(1))
+        if slide:
+            current_slide = int(slide.group(1))
+        if sheet:
+            current_sheet = sheet.group(1).strip()
+        if current_page is not None:
+            metadata["page_number"] = current_page
+        if current_slide is not None:
+            metadata["slide_number"] = current_slide
+        if current_sheet is not None:
+            metadata["sheet_name"] = current_sheet
+        metadatas.append(metadata)
 
 
     # =====================================================
     # ADD DOCUMENTS + EMBEDDINGS
     # =====================================================
 
-    collection.add(
-
-        ids=ids,
-
-        documents=documents,
-
-        embeddings=embeddings,
-
-        metadatas=metadatas
-
-    )
+    try:
+        collection.add(
+            ids=ids,
+            documents=documents,
+            embeddings=embeddings,
+            metadatas=metadatas,
+        )
+    except Exception:
+        # Remove this ingestion's IDs if Chroma partially accepted the batch.
+        try:
+            collection.delete(ids=ids)
+        except Exception:
+            logger.exception("Failed to clean partially indexed document %s", document_id)
+        raise
 
 
     print(
@@ -225,7 +294,20 @@ def create_vector_db(
     )
 
 
-    return collection
+    return {"collection_name": collection_name, "document_id": document_id}
+
+
+def delete_indexed_document(collection_name: str, document_id: str, session_id: str) -> bool:
+    """Remove one failed upload's chunks; return whether this session still has indexed data."""
+    collection = get_collection(collection_name)
+    result = collection.get(
+        where={"session_id": session_id, "document_id": document_id},
+    )
+    ids = result.get("ids", [])
+    if ids:
+        collection.delete(ids=ids)
+    remaining = collection.get(where={"session_id": session_id}, limit=1)
+    return bool(remaining.get("ids"))
 
 
 # =========================================================
@@ -260,7 +342,8 @@ def search_all(
     # =====================================================
 
     query_embeddings = create_embeddings(
-        [query]
+        [query],
+        task_type="RETRIEVAL_QUERY",
     )
 
 
@@ -277,13 +360,28 @@ def search_all(
 
 
     all_context = []
+    migration_required = False
 
 
     # =====================================================
     # SEARCH COLLECTIONS
     # =====================================================
 
-    for collection_name in collections:
+    for requested_collection_name in collections:
+
+        collection_name = versioned_collection_name(requested_collection_name)
+
+        client = get_client()
+        existing_names = {getattr(item, "name", str(item)) for item in client.list_collections()}
+        if requested_collection_name in existing_names and collection_name not in existing_names:
+            logger.warning(
+                "Legacy collection '%s' is preserved but has no '%s' re-indexed collection; "
+                "re-upload its source document to use the current embedding model.",
+                requested_collection_name,
+                collection_name,
+            )
+            migration_required = True
+            continue
 
         try:
 
@@ -291,6 +389,14 @@ def search_all(
                 collection_name
             )
 
+
+            dimension = collection.metadata.get("embedding_dimension") if collection.metadata else None
+            if dimension and dimension != EMBEDDING_DIMENSION:
+                logger.warning(
+                    "Skipping collection '%s': dimension %s does not match configured %s; re-index source document.",
+                    collection_name, dimension, EMBEDDING_DIMENSION,
+                )
+                continue
 
             result = collection.query(
 
@@ -364,6 +470,11 @@ def search_all(
     # =====================================================
 
     if not unique_context:
+
+        if migration_required:
+            raise EmbeddingMigrationRequiredError(
+                "This document was indexed with an older embedding version. Re-upload the source file to rebuild its index safely."
+            )
 
         print(
             "[RAG] No relevant context found."

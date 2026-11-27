@@ -92,6 +92,7 @@ const Profile = ({onBack}) => {
   };
 
   const handleLogout = () => {
+    if (!window.confirm("Log out of AXEL?")) return;
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("current_user");
@@ -105,22 +106,21 @@ const Profile = ({onBack}) => {
   return (
     <div
       className="
-        min-h-screen
-        bg-[#f7f8fa]
+        min-h-0 flex-1 overflow-y-auto
+        bg-[#FAF9F6]
         px-5
-        py-8
-        text-slate-900
+        py-4
+        text-[#1C1917]
         transition-colors
-        duration-300
+        duration-200
 
-        dark:bg-[#171717]
-        dark:text-white
+        dark:bg-[#181716]
+        dark:text-[#F5F3EF]
 
-        sm:px-8
-        lg:px-12
+        sm:px-7 sm:py-5
       "
     >
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-xl">
 
         {/* Back */}
 
@@ -128,7 +128,7 @@ const Profile = ({onBack}) => {
           type="button"
           onClick={onBack}
           className="
-            mb-8
+            mb-4
             flex
             items-center
             gap-2
@@ -136,32 +136,36 @@ const Profile = ({onBack}) => {
             px-3
             py-2
             text-sm
-            text-slate-600
-            transition
-            hover:bg-slate-200
+            text-[#78716C]
+            transition-colors
+            hover:bg-[#EAE6DF]
+            hover:text-[#1C1917]
 
-            dark:text-slate-300
-            dark:hover:bg-[#2a2a2a]
+            dark:text-[#9E9790]
+            dark:hover:bg-[#2B2825]
+            dark:hover:text-[#F5F3EF]
+            cursor-pointer
           "
         >
           <ArrowLeft size={18} />
-          Back to Workspace
+          Back to account
         </button>
 
 
         {/* Header */}
 
-        <div className="mb-8">
+          <div className="mb-5">
 
           <h1
             className="
-              text-3xl
-              font-black
-              text-slate-900
+              text-2xl
+              font-bold
+              tracking-tight
+              text-[#1C1917]
 
-              dark:text-white
+              dark:text-[#F5F3EF]
 
-              sm:text-4xl
+              sm:text-3xl
             "
           >
             Profile
@@ -170,9 +174,10 @@ const Profile = ({onBack}) => {
           <p
             className="
               mt-2
-              text-slate-500
+              text-sm
+              text-[#78716C]
 
-              dark:text-slate-400
+              dark:text-[#9E9790]
             "
           >
             Manage your AXEL account information.
@@ -186,14 +191,14 @@ const Profile = ({onBack}) => {
         <div
           className="
             overflow-hidden
-            rounded-3xl
+            rounded-2xl
             border
-            border-slate-200
+            border-[#E5E0D8]
             bg-white
-            shadow-sm
+            shadow-xs
 
-            dark:border-slate-800
-            dark:bg-[#202020]
+            dark:border-[#36322E]
+            dark:bg-[#211F1D]
           "
         >
 
@@ -206,10 +211,10 @@ const Profile = ({onBack}) => {
               items-center
               gap-5
               border-b
-              border-slate-200
-              p-8
+              border-[#E5E0D8]
+              p-5 sm:p-6
 
-              dark:border-slate-800
+              dark:border-[#36322E]
 
               sm:flex-row
             "
@@ -218,19 +223,19 @@ const Profile = ({onBack}) => {
             <div
               className="
                 flex
-                h-24
-                w-24
+                h-20
+                w-20
                 shrink-0
                 items-center
                 justify-center
                 rounded-full
-                bg-gradient-to-br
-                from-blue-600
-                to-cyan-400
+                bg-[#0F766E]
                 text-3xl
                 font-bold
                 text-white
-                shadow-lg
+                shadow-sm
+                dark:bg-[#14B8A6]
+                dark:text-[#181716]
               "
             >
               {getInitial()}
@@ -242,9 +247,9 @@ const Profile = ({onBack}) => {
                 className="
                   text-xl
                   font-bold
-                  text-slate-900
+                  text-[#1C1917]
 
-                  dark:text-white
+                  dark:text-[#F5F3EF]
                 "
               >
                 {name || "User"}
@@ -254,9 +259,9 @@ const Profile = ({onBack}) => {
                 className="
                   mt-1
                   text-sm
-                  text-slate-500
+                  text-[#78716C]
 
-                  dark:text-slate-400
+                  dark:text-[#9E9790]
                 "
               >
                 AXEL AI Workspace
@@ -269,11 +274,11 @@ const Profile = ({onBack}) => {
 
           {/* Form */}
 
-          <div className="p-6 sm:p-8">
+          <div className="p-5 sm:p-6">
 
             {/* Name */}
 
-            <div className="mb-6">
+            <div className="mb-4">
 
               <label
                 className="
@@ -281,9 +286,9 @@ const Profile = ({onBack}) => {
                   block
                   text-sm
                   font-semibold
-                  text-slate-700
+                  text-[#1C1917]
 
-                  dark:text-slate-300
+                  dark:text-[#F5F3EF]
                 "
               >
                 Full Name
@@ -298,7 +303,8 @@ const Profile = ({onBack}) => {
                     left-4
                     top-1/2
                     -translate-y-1/2
-                    text-slate-400
+                    text-[#78716C]
+                    dark:text-[#9E9790]
                   "
                 />
 
@@ -316,29 +322,30 @@ const Profile = ({onBack}) => {
                     py-3
                     pl-11
                     pr-4
-                    text-slate-900
+                    text-[#1C1917]
                     outline-none
-                    transition
+                    transition-colors
 
-                    dark:text-white
+                    dark:text-[#F5F3EF]
 
                     ${
                       editing
                         ? `
-                          border-blue-400
+                          border-[#0F766E]
                           bg-white
                           focus:ring-2
-                          focus:ring-blue-500/20
+                          focus:ring-[#0F766E]/20
 
-                          dark:border-blue-500
-                          dark:bg-[#292929]
+                          dark:border-[#14B8A6]
+                          dark:bg-[#181716]
+                          dark:focus:ring-[#14B8A6]/20
                         `
                         : `
-                          border-slate-200
-                          bg-slate-50
+                          border-[#E5E0D8]
+                          bg-[#F3F1EC]/60
 
-                          dark:border-slate-700
-                          dark:bg-[#292929]
+                          dark:border-[#36322E]
+                          dark:bg-[#1E1C1A]
                         `
                     }
                   `}
@@ -351,7 +358,7 @@ const Profile = ({onBack}) => {
 
             {/* Email */}
 
-            <div className="mb-8">
+            <div className="mb-5">
 
               <label
                 className="
@@ -359,9 +366,9 @@ const Profile = ({onBack}) => {
                   block
                   text-sm
                   font-semibold
-                  text-slate-700
+                  text-[#1C1917]
 
-                  dark:text-slate-300
+                  dark:text-[#F5F3EF]
                 "
               >
                 Email
@@ -376,7 +383,8 @@ const Profile = ({onBack}) => {
                     left-4
                     top-1/2
                     -translate-y-1/2
-                    text-slate-400
+                    text-[#78716C]
+                    dark:text-[#9E9790]
                   "
                 />
 
@@ -388,17 +396,17 @@ const Profile = ({onBack}) => {
                     w-full
                     rounded-xl
                     border
-                    border-slate-200
-                    bg-slate-50
+                    border-[#E5E0D8]
+                    bg-[#F3F1EC]/60
                     py-3
                     pl-11
                     pr-4
-                    text-slate-500
+                    text-[#78716C]
                     outline-none
 
-                    dark:border-slate-700
-                    dark:bg-[#292929]
-                    dark:text-slate-400
+                    dark:border-[#36322E]
+                    dark:bg-[#1E1C1A]
+                    dark:text-[#9E9790]
                   "
                 />
 
@@ -421,14 +429,18 @@ const Profile = ({onBack}) => {
                     items-center
                     gap-2
                     rounded-xl
-                    bg-blue-600
+                    bg-[#0F766E]
                     px-5
                     py-3
                     text-sm
                     font-semibold
                     text-white
-                    transition
-                    hover:bg-blue-700
+                    transition-colors
+                    hover:bg-[#0D655E]
+                    dark:bg-[#14B8A6]
+                    dark:text-[#181716]
+                    dark:hover:bg-[#0D9488]
+                    cursor-pointer
                   "
                 >
                   <Pencil size={17} />
@@ -446,14 +458,18 @@ const Profile = ({onBack}) => {
                       items-center
                       gap-2
                       rounded-xl
-                      bg-blue-600
+                      bg-[#0F766E]
                       px-5
                       py-3
                       text-sm
                       font-semibold
                       text-white
-                      transition
-                      hover:bg-blue-700
+                      transition-colors
+                      hover:bg-[#0D655E]
+                      dark:bg-[#14B8A6]
+                      dark:text-[#181716]
+                      dark:hover:bg-[#0D9488]
+                      cursor-pointer
                     "
                   >
                     <Check size={17} />
@@ -466,18 +482,19 @@ const Profile = ({onBack}) => {
                     className="
                       rounded-xl
                       border
-                      border-slate-300
+                      border-[#E5E0D8]
                       px-5
                       py-3
                       text-sm
                       font-semibold
-                      text-slate-700
-                      transition
-                      hover:bg-slate-100
+                      text-[#1C1917]
+                      transition-colors
+                      hover:bg-[#EAE6DF]
 
-                      dark:border-slate-700
-                      dark:text-slate-300
-                      dark:hover:bg-[#2a2a2a]
+                      dark:border-[#36322E]
+                      dark:text-[#F5F3EF]
+                      dark:hover:bg-[#2B2825]
+                      cursor-pointer
                     "
                   >
                     Cancel
@@ -497,9 +514,9 @@ const Profile = ({onBack}) => {
                   mt-4
                   text-sm
                   font-medium
-                  text-green-600
+                  text-[#0F766E]
 
-                  dark:text-green-400
+                  dark:text-[#14B8A6]
                 "
               >
                 ✓ Profile updated successfully
@@ -514,10 +531,10 @@ const Profile = ({onBack}) => {
           <div
             className="
               border-t
-              border-slate-200
-              p-6
+              border-[#E5E0D8]
+              px-5 py-3
 
-              dark:border-slate-800
+              dark:border-[#36322E]
             "
           >
 
@@ -534,11 +551,12 @@ const Profile = ({onBack}) => {
                 text-sm
                 font-semibold
                 text-red-600
-                transition
-                hover:bg-red-50
+                transition-colors
+                hover:bg-red-500/10
 
                 dark:text-red-400
                 dark:hover:bg-red-500/10
+                cursor-pointer
               "
             >
               <LogOut size={18} />

@@ -11,7 +11,8 @@ from backend.core.session import (
 async def add_message(
     session_id: str,
     role: str,
-    content: str
+    content: str,
+    attachment: dict | None = None,
 ):
     """
     Add a message to the current session history.
@@ -33,12 +34,10 @@ async def add_message(
     ):
         history = []
 
-    history.append(
-        {
-            "role": role,
-            "content": content
-        }
-    )
+    message = {"role": role, "content": content}
+    if attachment and role == "user":
+        message["attachment"] = attachment
+    history.append(message)
 
     # Keep only last 20 messages
     history = history[-20:]

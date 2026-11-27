@@ -13,7 +13,7 @@ const Hero = () => {
         if (token) {
             navigate("/workspace");
         } else {
-            navigate("/SignIn");
+            navigate("/signin");
         }
 
     };
@@ -22,14 +22,18 @@ const Hero = () => {
 
         <section
             className="
+                axel-landing-hero
                 w-full
-                mt-18
-                bg-white
-                text-slate-900
+                pt-24
+                pb-12
+                bg-[#FAF9F6]
+                text-[#1C1917]
                 transition-colors
                 duration-300
-                dark:bg-[#171717]
-                dark:text-white
+                dark:bg-[#181716]
+                dark:text-[#F5F3EF]
+                sm:pt-28
+                lg:pt-32
             "
         >
 
@@ -38,38 +42,38 @@ const Hero = () => {
                     mx-auto
                     max-w-7xl
                     px-5
-                    py-8
+                    py-6
                     sm:px-8
                     lg:px-12
-                    lg:py-10
+                    lg:py-8
                 "
             >
 
                 <div
                     className="
-                        grid
+                        grid min-w-0 grid-cols-1
                         items-center
                         gap-10
-                        lg:grid-cols-2
-                        lg:gap-15
+                        lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]
+                        lg:gap-14
                     "
                 >
 
                     {/* ================= LEFT ================= */}
 
-                    <div>
+                    <div className="min-w-0">
 
                         <p
                             className="
-                                mb-5
+                                mb-4
                                 text-xs
-                                font-medium
+                                font-semibold
                                 uppercase
-                                tracking-[5px]
-                                text-slate-500
-                                dark:text-slate-400
-                                sm:text-sm
-                                sm:tracking-[6px]
+                                tracking-[4px]
+                                text-[#78716C]
+                                dark:text-[#9E9790]
+                                sm:text-xs
+                                sm:tracking-[5px]
                             "
                         >
                             YOUR SECOND BRAIN
@@ -78,12 +82,12 @@ const Hero = () => {
 
                         <h1
                             className="
-                                text-5xl
+                                text-4xl
                                 font-black
-                                leading-[1.05]
+                                leading-[1.08]
                                 tracking-tight
-                                text-slate-900
-                                dark:text-white
+                                text-[#1C1917]
+                                dark:text-[#F5F3EF]
                                 sm:text-6xl
                                 lg:text-7xl
                             "
@@ -97,12 +101,8 @@ const Hero = () => {
 
                             <span
                                 className="
-                                    bg-gradient-to-r
-                                    from-blue-600
-                                    via-cyan-500
-                                    to-indigo-600
-                                    bg-clip-text
-                                    text-transparent
+                                    text-[#0F766E]
+                                    dark:text-[#14B8A6]
                                 "
                             >
                                 Ask Anything.
@@ -113,21 +113,21 @@ const Hero = () => {
 
                         <p
                             className="
-                                mt-7
+                                mt-6
                                 max-w-xl
                                 text-base
-                                leading-7
-                                text-slate-500
-                                dark:text-slate-400
-                                sm:mt-8
+                                leading-relaxed
+                                text-[#78716C]
+                                dark:text-[#9E9790]
+                                sm:mt-7
                                 sm:text-lg
                                 sm:leading-8
                             "
                         >
-                            AXEL is your AI workspace for understanding
+                            AXEL is your minimal AI workspace for understanding
                             documents, websites, GitHub repositories,
                             images, YouTube videos, folders and more —
-                            all in one intelligent conversation.
+                            all in one calm, intelligent conversation.
                         </p>
 
 
@@ -138,9 +138,10 @@ const Hero = () => {
                                 mt-8
                                 flex
                                 flex-wrap
+                                items-center
                                 gap-4
-                                sm:mt-10
-                                sm:gap-5
+                                sm:mt-9
+                                sm:gap-4
                             "
                         >
 
@@ -149,25 +150,23 @@ const Hero = () => {
                             <button
                                 type="button"
                                 onClick={handleStartChat}
-                                className="
+                                className="axel-primary-button
                                     rounded-full
-                                    bg-slate-900
+                                    bg-[#0F766E]
                                     px-7
                                     py-3.5
                                     text-sm
                                     font-semibold
                                     text-white
-                                    shadow-lg
+                                    shadow-sm
                                     transition-all
-                                    duration-300
-                                    hover:scale-105
-                                    hover:bg-blue-600
-                                    dark:bg-white
-                                    dark:text-slate-900
-                                    dark:hover:bg-blue-500
-                                    dark:hover:text-white
+                                    duration-200
+                                    hover:bg-[#0D645D]
+                                    dark:bg-[#14B8A6]
+                                    dark:text-[#181716]
+                                    dark:hover:bg-[#2DD4BF]
                                     sm:px-8
-                                    sm:py-4
+                                    sm:py-3.5
                                 "
                             >
                                 Start Chat
@@ -176,34 +175,35 @@ const Hero = () => {
 
                             {/* Documentation */}
 
-                            <button
-                                type="button"
+                            <a
+                                href="#features"
                                 className="
+                                    inline-flex
+                                    items-center
                                     rounded-full
                                     border
-                                    border-slate-300
-                                    bg-white
+                                    border-[#E5E0D8]
+                                    bg-[#F3F1EC]
                                     px-7
                                     py-3.5
                                     text-sm
                                     font-semibold
-                                    text-slate-900
+                                    text-[#1C1917]
                                     transition-all
-                                    duration-300
-                                    hover:border-blue-500
-                                    hover:text-blue-600
-                                    hover:shadow-md
-                                    dark:border-slate-700
-                                    dark:bg-[#202020]
-                                    dark:text-slate-200
-                                    dark:hover:border-blue-500
-                                    dark:hover:text-blue-400
+                                    duration-200
+                                    hover:border-[#0F766E]
+                                    hover:text-[#0F766E]
+                                    dark:border-[#36322E]
+                                    dark:bg-[#242220]
+                                    dark:text-[#F5F3EF]
+                                    dark:hover:border-[#14B8A6]
+                                    dark:hover:text-[#14B8A6]
                                     sm:px-8
-                                    sm:py-4
+                                    sm:py-3.5
                                 "
                             >
-                                Documentation
-                            </button>
+                                How It Works
+                            </a>
 
                         </div>
 
@@ -214,13 +214,13 @@ const Hero = () => {
 
                     <div
                         className="
-                            flex
-                            h-[420px]
+                            flex min-w-0 max-w-full overflow-hidden
+                            h-[380px]
                             w-full
                             items-center
                             justify-center
-                            sm:h-[550px]
-                            lg:h-[700px]
+                            sm:h-[500px]
+                            lg:h-[620px]
                         "
                     >
                         <ParticleBlob />

@@ -1,7 +1,14 @@
 import axios from "axios";
 
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const apiBaseUrl = configuredApiUrl || (
+    import.meta.env.DEV
+        ? "http://127.0.0.1:8000"
+        : "https://axel-a7ya.onrender.com"
+);
+
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
+    baseURL: apiBaseUrl,
 
     headers: {
         "Content-Type": "application/json",

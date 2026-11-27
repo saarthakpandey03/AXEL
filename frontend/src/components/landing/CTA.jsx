@@ -1,83 +1,95 @@
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 
-export default function CTA() {
+const CTA = () => {
+  const navigate = useNavigate();
+
+  const handleStartChat = () => {
+    const token = localStorage.getItem("token");
+
+    if (token) {
+      navigate("/workspace");
+    } else {
+      navigate("/signin");
+    }
+  };
+
   return (
-    <section className="relative overflow-hidden py-36 bg-[#0f172a]">
-      <div className="absolute left-1/2 top-1/2 h-[550px] w-[550px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500/20 blur-[150px]" />
-
-      <div className="relative mx-auto max-w-6xl px-8 text-center">
+    <section className="axel-cta-surface relative overflow-hidden bg-[#F3F1EC] py-28 text-[#1C1917] transition-colors dark:bg-[#211F1D] dark:text-[#F5F3EF] sm:py-32">
+      <div className="relative mx-auto max-w-5xl px-6 text-center sm:px-8">
         <motion.span
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 15 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="inline-flex rounded-full bg-white/10 px-5 py-2 text-sm font-semibold tracking-wide text-blue-300"
+          className="inline-flex rounded-full border border-[#0F766E]/20 bg-[#E6F2F0] px-4 py-1.5 text-xs font-semibold tracking-wider text-[#0F766E] dark:border-[#14B8A6]/25 dark:bg-[#182C29] dark:text-[#14B8A6]"
         >
-          READY TO BUILD?
+          READY TO WORK CALMLY?
         </motion.span>
 
         <motion.h2
-          initial={{ opacity: 0, y: 40 }}
+          initial={{ opacity: 0, y: 25 }}
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
           viewport={{ once: true }}
-          className="mt-8 text-5xl lg:text-7xl font-black leading-tight text-white"
+          className="mt-6 text-4xl font-black leading-tight text-[#1C1917] dark:text-[#F5F3EF] sm:text-5xl lg:text-6xl"
         >
           Start chatting
           <br />
-          with your data
-          today.
+          with your workspace today.
         </motion.h2>
 
         <motion.p
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
-          transition={{ delay: 0.2 }}
+          transition={{ delay: 0.15 }}
           viewport={{ once: true }}
-          className="mx-auto mt-8 max-w-3xl text-lg leading-8 text-slate-300"
+          className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[#78716C] dark:text-[#9E9790] sm:text-lg"
         >
-          Upload PDFs, GitHub repositories, websites, YouTube videos and folders. Let AXEL understand everything for you.
+          Upload PDFs, codebases, websites, YouTube videos and folders. Let AXEL bring clarity to your entire knowledge base.
         </motion.p>
 
-        <div className="mt-14 flex flex-wrap justify-center gap-6">
+        <div className="mt-10 flex flex-wrap justify-center gap-4">
           <motion.button
-            whileHover={{ scale: 1.05, y: -3 }}
-            whileTap={{ scale: 0.96 }}
-            className="group flex items-center gap-3 rounded-full bg-white px-8 py-4 text-lg font-semibold text-slate-900 shadow-xl transition-all duration-300 hover:bg-blue-500 hover:text-white"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleStartChat}
+            className="group flex items-center gap-2.5 rounded-full bg-[#0F766E] px-8 py-3.5 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]"
           >
             Start Chat
-            <ArrowRight size={20} className="transition-transform duration-300 group-hover:translate-x-1" />
+            <ArrowRight size={18} className="transition-transform duration-200 group-hover:translate-x-1" />
           </motion.button>
 
           <motion.a
-            whileHover={{ scale: 1.05, y: -3 }}
-            whileTap={{ scale: 0.96 }}
-            href="#"
-            className="flex items-center gap-3 rounded-full border border-white/20 bg-white/10 px-8 py-4 text-lg font-semibold text-white backdrop-blur-md transition-all duration-300 hover:bg-white hover:text-slate-900"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.98 }}
+            href="https://github.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2.5 rounded-full border border-[#E5E0D8] bg-white px-8 py-3.5 text-base font-semibold text-[#1C1917] shadow-sm transition-all duration-200 hover:bg-[#EAE6DF] dark:border-[#36322E] dark:bg-[#242220] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
           >
-            <FaGithub size={20} />
+            <FaGithub size={18} />
             GitHub
           </motion.a>
         </div>
 
-        <div className="mt-20 grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div className="mt-16 grid grid-cols-2 gap-6 border-t border-[#E5E0D8] pt-12 dark:border-[#36322E] md:grid-cols-4">
           {[
             ["10+", "Supported Sources"],
             ["AI", "Agent Powered"],
             ["24/7", "Available"],
-            ["Fast", "Responses"],
+            ["Fast", "Grounded Answers"],
           ].map(([value, label]) => (
             <div key={label} className="text-center">
-              <h3 className="text-4xl font-black text-white">{value}</h3>
-              <p className="mt-2 text-slate-400">{label}</p>
+              <h3 className="text-3xl font-black text-[#1C1917] dark:text-[#F5F3EF] sm:text-4xl">{value}</h3>
+              <p className="mt-1.5 text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#9E9790]">{label}</p>
             </div>
           ))}
         </div>
       </div>
-
-      <div className="absolute -left-20 bottom-0 h-64 w-64 rounded-full bg-cyan-400/10 blur-[120px]" />
-      <div className="absolute -right-20 top-0 h-64 w-64 rounded-full bg-indigo-500/10 blur-[120px]" />
     </section>
   );
-}
+};
+
+export default CTA;

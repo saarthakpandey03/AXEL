@@ -16,9 +16,9 @@ import PlanModal from "./PlanModal";
 import Profile from "./Profile";
 import Help from "./Help";
 
-const ProfileModal = ({ onClose, onLogout }) => {
+const ProfileModal = ({ onClose, onLogout, initialView = "profile" }) => {
 
-    const [activeView, setActiveView] = useState("profile");
+    const [activeView, setActiveView] = useState(initialView);
     const [showPlans, setShowPlans] = useState(false);
 
     return (
@@ -29,29 +29,30 @@ const ProfileModal = ({ onClose, onLogout }) => {
                 className="
                     fixed inset-0 z-[9999]
                     flex items-center justify-center
-                    bg-black/40 p-4
-                    backdrop-blur-sm
-                    dark:bg-black/70
+                    bg-[#1C1917]/35 p-2 sm:p-4
+                    dark:bg-[#121110]/75
                 "
                 onClick={onClose}
             >
 
                 <div
-                    className="
+                    className="axel-profile-modal
                         relative flex
-                        max-h-[calc(100dvh-32px)]
-                        w-full max-w-md
+                        max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)]
+                        w-full max-w-xl
                         flex-col
                         overflow-hidden
-                        rounded-3xl
+                        rounded-2xl sm:rounded-3xl
                         border
-                        border-slate-200
+                        border-[#E5E0D8]
                         bg-white
-                        text-slate-900
-                        shadow-[0_30px_100px_rgba(0,0,0,0.18)]
-                        dark:border-slate-700
-                        dark:bg-[#202020]
-                        dark:text-white
+                        text-[#1C1917]
+                        shadow-2xl
+                        transition-colors
+                        duration-200
+                        dark:border-[#36322E]
+                        dark:bg-[#242220]
+                        dark:text-[#F5F3EF]
                     "
                     onClick={(e) => e.stopPropagation()}
                 >
@@ -101,11 +102,11 @@ const ProfileModal = ({ onClose, onLogout }) => {
                                     flex shrink-0
                                     items-center justify-between
                                     border-b
-                                    border-slate-200
+                                    border-[#E5E0D8]
                                     bg-white
                                     px-5 py-4
-                                    dark:border-slate-700
-                                    dark:bg-[#202020]
+                                    dark:border-[#36322E]
+                                    dark:bg-[#242220]
                                 "
                             >
 
@@ -114,17 +115,18 @@ const ProfileModal = ({ onClose, onLogout }) => {
                                 <button
                                     type="button"
                                     onClick={onClose}
+                                    aria-label="Close dialog"
                                     className="
-                                        rounded-xl p-2
-                                        text-slate-500
-                                        hover:bg-slate-100
-                                        hover:text-slate-900
-                                        dark:text-slate-400
-                                        dark:hover:bg-[#303030]
-                                        dark:hover:text-white
+                                        rounded-xl p-1.5
+                                        text-[#78716C]
+                                        hover:bg-[#F3F1EC]
+                                        hover:text-[#1C1917]
+                                        dark:text-[#9E9790]
+                                        dark:hover:bg-[#2B2825]
+                                        dark:hover:text-[#F5F3EF]
                                     "
                                 >
-                                    <X size={20} />
+                                    <X size={18} />
                                 </button>
 
                             </div>
@@ -137,7 +139,7 @@ const ProfileModal = ({ onClose, onLogout }) => {
                                     min-h-0 flex-1
                                     overflow-y-auto
                                     bg-white p-3
-                                    dark:bg-[#202020]
+                                    dark:bg-[#242220]
                                 "
                             >
 
@@ -192,8 +194,8 @@ const ProfileModal = ({ onClose, onLogout }) => {
                                     className="
                                         my-2
                                         border-t
-                                        border-slate-200
-                                        dark:border-slate-700
+                                        border-[#E5E0D8]
+                                        dark:border-[#36322E]
                                     "
                                 />
 

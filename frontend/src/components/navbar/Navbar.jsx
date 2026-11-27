@@ -6,6 +6,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import ThemeToggle from "../ThemeToggle";
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -69,9 +70,6 @@ const Navbar = () => {
     localStorage.removeItem("current_user");
     localStorage.removeItem("session_id");
 
-    // Optional: current chat/history clear nahi kar rahe
-    // taaki logout ke baad data accidentally delete na ho.
-
     setUser(null);
     setProfileOpen(false);
     setMenuOpen(false);
@@ -97,21 +95,21 @@ const Navbar = () => {
 
   return (
     <header
-      className="
+      className="axel-site-navbar
         fixed
         left-0
         top-0
         z-50
         w-full
         border-b
-        border-slate-200
-        bg-white
-        shadow-sm
+        border-[#E5E0D8]
+        bg-[#FAF9F6]
+        backdrop-blur-md
         transition-colors
         duration-300
 
-        dark:border-slate-800
-        dark:bg-[#171717]
+        dark:border-[#36322E]
+        dark:bg-[#181716]
       "
     >
 
@@ -149,19 +147,19 @@ const Navbar = () => {
               setMenuOpen(false);
               setProfileOpen(false);
             }}
-            className="leading-tight"
+            className="leading-tight group"
           >
 
             <h1
               className="
-                text-3xl
+                text-2xl
                 font-black
                 tracking-tight
-                text-slate-900
+                text-[#1C1917]
 
-                dark:text-white
+                dark:text-[#F5F3EF]
 
-                sm:text-4xl
+                sm:text-3xl
               "
             >
               AXEL
@@ -170,11 +168,10 @@ const Navbar = () => {
             <p
               className="
                 text-xs
-                text-gray-500
+                font-medium
+                text-[#78716C]
 
-                dark:text-slate-400
-
-                sm:text-sm
+                dark:text-[#9E9790]
               "
             >
               AI Workspace
@@ -191,22 +188,24 @@ const Navbar = () => {
             className="
               hidden
               items-center
-              gap-10
+              gap-8
+              text-sm
+              font-medium
 
               md:flex
-              lg:gap-12
+              lg:gap-10
             "
           >
 
             <a
               href="#features"
               className="
-                text-slate-700
-                transition
-                hover:text-blue-600
+                text-[#44403C]
+                transition-colors
+                hover:text-[#0F766E]
 
-                dark:text-slate-300
-                dark:hover:text-blue-400
+                dark:text-[#D4CECA]
+                dark:hover:text-[#14B8A6]
               "
             >
               Features
@@ -215,12 +214,12 @@ const Navbar = () => {
             <a
               href="#workflow"
               className="
-                text-slate-700
-                transition
-                hover:text-blue-600
+                text-[#44403C]
+                transition-colors
+                hover:text-[#0F766E]
 
-                dark:text-slate-300
-                dark:hover:text-blue-400
+                dark:text-[#D4CECA]
+                dark:hover:text-[#14B8A6]
               "
             >
               Docs
@@ -229,12 +228,12 @@ const Navbar = () => {
             <a
               href="#contact"
               className="
-                text-slate-700
-                transition
-                hover:text-blue-600
+                text-[#44403C]
+                transition-colors
+                hover:text-[#0F766E]
 
-                dark:text-slate-300
-                dark:hover:text-blue-400
+                dark:text-[#D4CECA]
+                dark:hover:text-[#14B8A6]
               "
             >
               Contact
@@ -243,12 +242,12 @@ const Navbar = () => {
             <a
               href="#about"
               className="
-                text-slate-700
-                transition
-                hover:text-blue-600
+                text-[#44403C]
+                transition-colors
+                hover:text-[#0F766E]
 
-                dark:text-slate-300
-                dark:hover:text-blue-400
+                dark:text-[#D4CECA]
+                dark:hover:text-[#14B8A6]
               "
             >
               About
@@ -277,8 +276,6 @@ const Navbar = () => {
 
               <div className="relative">
 
-                {/* Avatar */}
-
                 <button
                   type="button"
                   onClick={handleAvatarClick}
@@ -291,28 +288,28 @@ const Navbar = () => {
                   }
                   className="
                     flex
-                    h-11
-                    w-11
+                    h-10
+                    w-10
                     items-center
                     justify-center
                     rounded-full
-                    bg-gradient-to-br
-                    from-blue-600
-                    to-cyan-400
-                    text-base
+                    bg-[#0F766E]
+                    text-sm
                     font-bold
                     text-white
-                    shadow-md
+                    shadow-sm
                     transition-all
                     duration-200
-                    hover:scale-105
-                    hover:shadow-lg
+                    hover:bg-[#0D645D]
                     focus:outline-none
                     focus:ring-2
-                    focus:ring-blue-500
+                    focus:ring-[#0F766E]
                     focus:ring-offset-2
 
-                    dark:focus:ring-offset-[#171717]
+                    dark:bg-[#14B8A6]
+                    dark:text-[#181716]
+                    dark:hover:bg-[#2DD4BF]
+                    dark:focus:ring-offset-[#181716]
                   "
                 >
                   {getInitial()}
@@ -329,23 +326,19 @@ const Navbar = () => {
                     className="
                       absolute
                       right-0
-                      top-14
+                      top-13
                       z-[100]
                       w-64
                       overflow-hidden
                       rounded-2xl
                       border
-                      border-slate-200
+                      border-[#E5E0D8]
                       bg-white
                       p-2
-                      shadow-2xl
-                      animate-in
-                      fade-in
-                      slide-in-from-top-2
-                      duration-200
+                      shadow-xl
 
-                      dark:border-slate-700
-                      dark:bg-[#242424]
+                      dark:border-[#36322E]
+                      dark:bg-[#242220]
                     "
                   >
 
@@ -354,11 +347,11 @@ const Navbar = () => {
                     <div
                       className="
                         border-b
-                        border-slate-100
+                        border-[#E5E0D8]
                         px-3
                         py-3
 
-                        dark:border-slate-700
+                        dark:border-[#36322E]
                       "
                     >
 
@@ -370,30 +363,26 @@ const Navbar = () => {
                         "
                       >
 
-                        {/* Small Avatar */}
-
                         <div
                           className="
                             flex
-                            h-10
-                            w-10
+                            h-9
+                            w-9
                             shrink-0
                             items-center
                             justify-center
                             rounded-full
-                            bg-gradient-to-br
-                            from-blue-600
-                            to-cyan-400
-                            text-sm
+                            bg-[#0F766E]
+                            text-xs
                             font-bold
                             text-white
+
+                            dark:bg-[#14B8A6]
+                            dark:text-[#181716]
                           "
                         >
                           {getInitial()}
                         </div>
-
-
-                        {/* Name + Email */}
 
                         <div className="min-w-0">
 
@@ -402,9 +391,9 @@ const Navbar = () => {
                               truncate
                               text-sm
                               font-semibold
-                              text-slate-900
+                              text-[#1C1917]
 
-                              dark:text-white
+                              dark:text-[#F5F3EF]
                             "
                           >
                             {user.name ||
@@ -415,12 +404,12 @@ const Navbar = () => {
 
                           <p
                             className="
-                              mt-1
+                              mt-0.5
                               truncate
                               text-xs
-                              text-slate-500
+                              text-[#78716C]
 
-                              dark:text-slate-400
+                              dark:text-[#9E9790]
                             "
                           >
                             {user.email || ""}
@@ -446,20 +435,19 @@ const Navbar = () => {
                         gap-3
                         rounded-xl
                         px-3
-                        py-3
+                        py-2.5
                         text-sm
                         font-medium
                         text-red-600
                         transition-colors
-                        duration-200
-                        hover:bg-red-50
+                        duration-150
+                        hover:bg-red-500/10
 
                         dark:text-red-400
-                        dark:hover:bg-red-500/10
                       "
                     >
 
-                      <LogOut size={18} />
+                      <LogOut size={16} />
 
                       <span>
                         Logout
@@ -480,7 +468,7 @@ const Navbar = () => {
               ================================================= */
 
               <Link
-                to="/SignIn"
+                to="/signin"
                 className="
                   hidden
                   sm:block
@@ -494,33 +482,37 @@ const Navbar = () => {
                     items-center
                     gap-2
                     rounded-full
-                    bg-black
+                    bg-[#0F766E]
                     px-5
-                    py-3
+                    py-2.5
                     text-sm
-                    font-medium
+                    font-semibold
                     text-white
+                    shadow-sm
                     transition-all
-                    duration-300
-                    hover:scale-105
-                    hover:bg-blue-600
+                    duration-200
+                    hover:bg-[#0D645D]
 
-                    dark:bg-white
-                    dark:text-black
-                    dark:hover:bg-blue-500
-                    dark:hover:text-white
+                    dark:bg-[#14B8A6]
+                    dark:text-[#181716]
+                    dark:hover:bg-[#2DD4BF]
                   "
                 >
 
-                  Log-in / SignUp
+                  Log-in / Sign-up
 
-                  <ArrowRight size={18} />
+                  <ArrowRight size={16} />
 
                 </button>
 
               </Link>
 
             )}
+
+
+            {/* THEME TOGGLE */}
+
+            <ThemeToggle className="ml-1" />
 
 
             {/* =================================================
@@ -536,21 +528,21 @@ const Navbar = () => {
               className="
                 rounded-xl
                 p-2
-                text-slate-700
-                transition
-                hover:bg-slate-100
+                text-[#44403C]
+                transition-colors
+                hover:bg-[#F3F1EC]
 
-                dark:text-slate-200
-                dark:hover:bg-slate-800
+                dark:text-[#D4CECA]
+                dark:hover:bg-[#2B2825]
 
                 md:hidden
               "
             >
 
               {menuOpen ? (
-                <X size={24} />
+                <X size={22} />
               ) : (
-                <Menu size={24} />
+                <Menu size={22} />
               )}
 
             </button>
@@ -569,10 +561,10 @@ const Navbar = () => {
           <div
             className="
               border-t
-              border-slate-200
-              py-5
+              border-[#E5E0D8]
+              py-4
 
-              dark:border-slate-800
+              dark:border-[#36322E]
 
               md:hidden
             "
@@ -586,28 +578,25 @@ const Navbar = () => {
               "
             >
 
-              {/* Features */}
-
               <a
                 href="#features"
                 onClick={closeMobileMenu}
                 className="
                   rounded-xl
                   px-4
-                  py-3
-                  text-slate-700
-                  transition
-                  hover:bg-slate-100
+                  py-2.5
+                  text-sm
+                  font-medium
+                  text-[#44403C]
+                  transition-colors
+                  hover:bg-[#F3F1EC]
 
-                  dark:text-slate-300
-                  dark:hover:bg-slate-800
+                  dark:text-[#D4CECA]
+                  dark:hover:bg-[#2B2825]
                 "
               >
                 Features
               </a>
-
-
-              {/* Docs */}
 
               <a
                 href="#workflow"
@@ -615,20 +604,19 @@ const Navbar = () => {
                 className="
                   rounded-xl
                   px-4
-                  py-3
-                  text-slate-700
-                  transition
-                  hover:bg-slate-100
+                  py-2.5
+                  text-sm
+                  font-medium
+                  text-[#44403C]
+                  transition-colors
+                  hover:bg-[#F3F1EC]
 
-                  dark:text-slate-300
-                  dark:hover:bg-slate-800
+                  dark:text-[#D4CECA]
+                  dark:hover:bg-[#2B2825]
                 "
               >
                 Docs
               </a>
-
-
-              {/* Contact */}
 
               <a
                 href="#contact"
@@ -636,20 +624,19 @@ const Navbar = () => {
                 className="
                   rounded-xl
                   px-4
-                  py-3
-                  text-slate-700
-                  transition
-                  hover:bg-slate-100
+                  py-2.5
+                  text-sm
+                  font-medium
+                  text-[#44403C]
+                  transition-colors
+                  hover:bg-[#F3F1EC]
 
-                  dark:text-slate-300
-                  dark:hover:bg-slate-800
+                  dark:text-[#D4CECA]
+                  dark:hover:bg-[#2B2825]
                 "
               >
                 Contact
               </a>
-
-
-              {/* About */}
 
               <a
                 href="#about"
@@ -657,58 +644,56 @@ const Navbar = () => {
                 className="
                   rounded-xl
                   px-4
-                  py-3
-                  text-slate-700
-                  transition
-                  hover:bg-slate-100
+                  py-2.5
+                  text-sm
+                  font-medium
+                  text-[#44403C]
+                  transition-colors
+                  hover:bg-[#F3F1EC]
 
-                  dark:text-slate-300
-                  dark:hover:bg-slate-800
+                  dark:text-[#D4CECA]
+                  dark:hover:bg-[#2B2825]
                 "
               >
                 About
               </a>
 
 
-              {/* =================================================
-                  MOBILE LOGIN
-              ================================================= */}
+              {/* MOBILE LOGIN */}
 
               {!user && (
 
                 <Link
-                  to="/SignIn"
+                  to="/signin"
                   onClick={closeMobileMenu}
                   className="
-                    mt-3
+                    mt-2
                     flex
                     items-center
                     justify-center
                     gap-2
                     rounded-xl
-                    bg-black
+                    bg-[#0F766E]
                     px-4
                     py-3
                     font-semibold
                     text-white
 
-                    dark:bg-white
-                    dark:text-black
+                    dark:bg-[#14B8A6]
+                    dark:text-[#181716]
                   "
                 >
 
-                  Log-in / SignUp
+                  Log-in / Sign-up
 
-                  <ArrowRight size={18} />
+                  <ArrowRight size={17} />
 
                 </Link>
 
               )}
 
 
-              {/* =================================================
-                  MOBILE LOGOUT
-              ================================================= */}
+              {/* MOBILE LOGOUT */}
 
               {user && (
 
@@ -716,24 +701,23 @@ const Navbar = () => {
                   type="button"
                   onClick={handleLogout}
                   className="
-                    mt-3
+                    mt-2
                     flex
                     items-center
                     justify-center
                     gap-2
                     rounded-xl
-                    bg-red-50
+                    bg-red-500/10
                     px-4
                     py-3
                     font-semibold
                     text-red-600
 
-                    dark:bg-red-500/10
                     dark:text-red-400
                   "
                 >
 
-                  <LogOut size={18} />
+                  <LogOut size={17} />
 
                   Logout
 

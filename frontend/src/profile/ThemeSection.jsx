@@ -1,95 +1,23 @@
-import { useEffect, useState } from "react";
 import {
     Moon,
     Sun,
     Monitor,
 } from "lucide-react";
+import { useSettings } from "../context/SettingsContext";
 
 const ThemeSection = () => {
+    const { theme, setTheme } = useSettings();
+    const isDark = theme === "dark";
 
-    const [darkMode, setDarkMode] =
-        useState(
-            () =>
-                localStorage.getItem(
-                    "axel_theme"
-                ) !== "light"
-        );
-
-
-    // =====================================================
-    // APPLY THEME
-    // =====================================================
-
-    const applyTheme = (isDark) => {
-        document.documentElement.classList.toggle(
-            "dark",
-            isDark
-        );
-
-        document.documentElement.classList.toggle(
-            "light",
-            !isDark
-        );
-
-        document.documentElement.style.colorScheme =
-            isDark ? "dark" : "light";
+    const handleThemeToggle = () => {
+        setTheme(isDark ? "light" : "dark");
     };
-
-    // =====================================================
-    // INITIAL THEME
-    // =====================================================
-
-    useEffect(() => {
-
-        const savedTheme =
-            localStorage.getItem(
-                "axel_theme"
-            ) || "dark";
-
-        const isDark =
-            savedTheme === "dark";
-
-        setDarkMode(isDark);
-
-        applyTheme(isDark);
-
-    }, []);
-
-
-    // =====================================================
-    // CHANGE THEME
-    // =====================================================
-
-    const handleThemeChange = () => {
-
-        const nextDarkMode =
-            !darkMode;
-
-        const nextTheme =
-            nextDarkMode
-                ? "dark"
-                : "light";
-
-        setDarkMode(
-            nextDarkMode
-        );
-
-        localStorage.setItem(
-            "axel_theme",
-            nextTheme
-        );
-
-        applyTheme(
-            nextDarkMode
-        );
-    };
-
 
     return (
-        <div className="space-y-3 p-5 sm:p-6">
+        <div className="space-y-3 p-5 sm:p-6 text-[#1C1917] dark:text-[#F5F3EF]">
 
             {/* =================================================
-                THEME
+                THEME TOGGLE
             ================================================= */}
 
             <div
@@ -99,11 +27,11 @@ const ThemeSection = () => {
                     justify-between
                     rounded-2xl
                     border
-                    border-slate-200
-                    bg-slate-50
+                    border-[#E5E0D8]
+                    bg-[#F3F1EC]/60
                     p-4
-                    dark:border-slate-800
-                    dark:bg-slate-900/40
+                    dark:border-[#36322E]
+                    dark:bg-[#211F1D]
                 "
             >
 
@@ -117,19 +45,19 @@ const ThemeSection = () => {
                             items-center
                             justify-center
                             rounded-xl
-                            bg-slate-100
-                            dark:bg-slate-800
+                            bg-[#FAF9F6]
+                            dark:bg-[#181716]
                         "
                     >
-                        {darkMode ? (
+                        {isDark ? (
                             <Moon
                                 size={18}
-                                className="text-blue-400"
+                                className="text-[#14B8A6]"
                             />
                         ) : (
                             <Sun
                                 size={18}
-                                className="text-yellow-500"
+                                className="text-[#0F766E]"
                             />
                         )}
                     </div>
@@ -141,17 +69,15 @@ const ThemeSection = () => {
                             className="
                                 text-sm
                                 font-medium
-                                text-slate-900
-                                dark:text-white
+                                text-[#1C1917]
+                                dark:text-[#F5F3EF]
                             "
                         >
                             Theme
                         </p>
 
-                        <p className="text-xs text-slate-500">
-                            {darkMode
-                                ? "Dark mode"
-                                : "Light mode"}
+                        <p className="text-xs text-[#78716C] dark:text-[#9E9790]">
+                            {isDark ? "Dark mode" : "Light mode"}
                         </p>
 
                     </div>
@@ -163,20 +89,18 @@ const ThemeSection = () => {
 
                 <button
                     type="button"
-                    onClick={
-                        handleThemeChange
-                    }
+                    onClick={handleThemeToggle}
                     className={`
                         relative
-                        h-8
-                        w-14
+                        h-7
+                        w-12
                         rounded-full
                         p-1
-                        transition-colors
+                        transition-colors cursor-pointer
                         ${
-                            darkMode
-                                ? "bg-blue-600"
-                                : "bg-slate-300"
+                            isDark
+                                ? "bg-[#14B8A6]"
+                                : "bg-[#DFD9CE]"
                         }
                     `}
                 >
@@ -184,30 +108,30 @@ const ThemeSection = () => {
                     <span
                         className={`
                             flex
-                            h-6
-                            w-6
+                            h-5
+                            w-5
                             items-center
                             justify-center
                             rounded-full
                             bg-white
-                            shadow
+                            shadow-xs
                             transition-transform
                             ${
-                                darkMode
-                                    ? "translate-x-6"
+                                isDark
+                                    ? "translate-x-5"
                                     : "translate-x-0"
                             }
                         `}
                     >
-                        {darkMode ? (
+                        {isDark ? (
                             <Moon
-                                size={13}
-                                className="text-blue-600"
+                                size={12}
+                                className="text-[#181716]"
                             />
                         ) : (
                             <Sun
-                                size={13}
-                                className="text-yellow-500"
+                                size={12}
+                                className="text-[#0F766E]"
                             />
                         )}
                     </span>
@@ -228,11 +152,11 @@ const ThemeSection = () => {
                     gap-3
                     rounded-2xl
                     border
-                    border-slate-200
-                    bg-slate-50
+                    border-[#E5E0D8]
+                    bg-[#F3F1EC]/60
                     p-4
-                    dark:border-slate-800
-                    dark:bg-slate-900/40
+                    dark:border-[#36322E]
+                    dark:bg-[#211F1D]
                 "
             >
 
@@ -244,13 +168,13 @@ const ThemeSection = () => {
                         items-center
                         justify-center
                         rounded-xl
-                        bg-slate-100
-                        dark:bg-slate-800
+                        bg-[#FAF9F6]
+                        dark:bg-[#181716]
                     "
                 >
                     <Monitor
                         size={18}
-                        className="text-slate-400"
+                        className="text-[#78716C] dark:text-[#9E9790]"
                     />
                 </div>
 
@@ -261,14 +185,14 @@ const ThemeSection = () => {
                         className="
                             text-sm
                             font-medium
-                            text-slate-900
-                            dark:text-white
+                            text-[#1C1917]
+                            dark:text-[#F5F3EF]
                         "
                     >
                         Interface
                     </p>
 
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#78716C] dark:text-[#9E9790]">
                         Customize workspace layout
                     </p>
 

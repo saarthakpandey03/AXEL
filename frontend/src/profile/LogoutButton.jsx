@@ -25,7 +25,7 @@ const LogoutButton = ({
     };
 
     return (
-        <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+        <div className="border-t border-[#E5E0D8] p-3 dark:border-[#36322E]">
             <button
                 type="button"
                 onClick={handleLogout}

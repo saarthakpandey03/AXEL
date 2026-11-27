@@ -50,17 +50,18 @@ export default function Workflow() {
   return (
 
     <section
+      id="workflow"
       ref={sectionRef}
       className="
         relative
-        bg-white
+        bg-[#FAF9F6]
         py-24
-        text-slate-900
+        text-[#1C1917]
         transition-colors
         duration-300
 
-        dark:bg-[#171717]
-        dark:text-white
+        dark:bg-[#181716]
+        dark:text-[#F5F3EF]
 
         sm:py-28
         lg:py-32
@@ -88,17 +89,21 @@ export default function Workflow() {
               inline-flex
               items-center
               rounded-full
-              bg-zinc-100
-              px-5
-              py-2
-              text-sm
+              border
+              border-[#0F766E]/20
+              bg-[#E6F2F0]
+              px-4
+              py-1.5
+              text-xs
               font-semibold
-              text-zinc-800
+              tracking-wider
+              text-[#0F766E]
               transition-colors
               duration-300
 
-              dark:bg-zinc-800
-              dark:text-zinc-200
+              dark:border-[#14B8A6]/25
+              dark:bg-[#182C29]
+              dark:text-[#14B8A6]
             "
           >
             HOW AXEL WORKS
@@ -107,26 +112,26 @@ export default function Workflow() {
 
           <h2
             className="
-              mt-6
-              text-4xl
+              mt-5
+              text-3xl
               font-black
               tracking-tight
-              text-slate-900
+              text-[#1C1917]
               transition-colors
               duration-300
 
-              dark:text-white
+              dark:text-[#F5F3EF]
 
-              sm:text-5xl
-              lg:text-6xl
+              sm:text-4xl
+              lg:text-5xl
             "
           >
             From Upload{" "}
 
             <span
               className="
-                text-blue-600
-                dark:text-blue-400
+                text-[#0F766E]
+                dark:text-[#14B8A6]
               "
             >
               to Answer
@@ -138,21 +143,19 @@ export default function Workflow() {
           <p
             className="
               mx-auto
-              mt-6
-              max-w-3xl
+              mt-4
+              max-w-2xl
               text-base
-              leading-7
-              text-slate-500
+              leading-relaxed
+              text-[#78716C]
 
-              dark:text-slate-400
+              dark:text-[#9E9790]
 
               sm:text-lg
-              sm:leading-8
             "
           >
-            AXEL processes every document through an
-            intelligent AI pipeline before generating
-            accurate answers.
+            AXEL processes every source through an editorial, grounded
+            pipeline before crafting clear answers.
           </p>
 
         </div>
@@ -164,13 +167,13 @@ export default function Workflow() {
 
         <div
           className="
-            mt-16
+            mt-14
             grid
             gap-12
 
-            lg:mt-24
+            lg:mt-20
             lg:grid-cols-2
-            lg:gap-20
+            lg:gap-16
           "
         >
 
@@ -183,43 +186,38 @@ export default function Workflow() {
               sticky
               top-28
               hidden
-              h-[500px]
+              h-[460px]
               items-center
               justify-center
               overflow-hidden
-              rounded-[40px]
+              rounded-[32px]
               border
-              border-blue-100
-              bg-gradient-to-br
-              from-blue-50
-              via-white
-              to-indigo-50
-              shadow-xl
+              border-[#E5E0D8]
+              bg-[#F3F1EC]
+              shadow-sm
               transition-all
               duration-300
 
-              dark:border-slate-800
-              dark:from-[#172554]
-              dark:via-[#202020]
-              dark:to-[#1e1b4b]
-              dark:shadow-[0_20px_70px_rgba(37,99,235,0.12)]
+              dark:border-[#36322E]
+              dark:bg-[#242220]
 
               lg:flex
             "
           >
 
-            {/* Background glow */}
+            {/* Subtle background glow */}
 
             <div
               className="
+                pointer-events-none
                 absolute
-                h-72
-                w-72
+                h-60
+                w-60
                 rounded-full
-                bg-blue-400/20
-                blur-[100px]
+                bg-[#0F766E]/10
+                blur-[90px]
 
-                dark:bg-cyan-400/10
+                dark:bg-[#14B8A6]/10
               "
             />
 
@@ -228,23 +226,20 @@ export default function Workflow() {
 
             <motion.div
               animate={{
-                scale:
-                  1 + activeIndex * 0.02,
-
-                rotate:
-                  activeIndex * 4,
+                scale: 1 + activeIndex * 0.02,
+                rotate: activeIndex * 3,
               }}
               transition={{
-                duration: 0.5,
+                duration: 0.4,
               }}
               className="
                 relative
                 z-10
-                text-[110px]
-                drop-shadow-xl
+                text-[100px]
+                drop-shadow-sm
 
-                sm:text-[130px]
-                lg:text-[140px]
+                sm:text-[120px]
+                lg:text-[130px]
               "
             >
               {workflow[activeIndex].emoji}
@@ -267,11 +262,11 @@ export default function Workflow() {
                 left-[22px]
                 top-0
                 h-full
-                w-[4px]
+                w-[3px]
                 rounded-full
-                bg-slate-200
+                bg-[#E5E0D8]
 
-                dark:bg-slate-800
+                dark:bg-[#36322E]
               "
             />
 
@@ -286,18 +281,18 @@ export default function Workflow() {
                 absolute
                 left-[22px]
                 top-0
-                w-[4px]
+                w-[3px]
                 rounded-full
-                bg-blue-600
+                bg-[#0F766E]
 
-                dark:bg-cyan-400
+                dark:bg-[#14B8A6]
               "
             />
 
 
             {/* Workflow Cards */}
 
-            <div className="space-y-12">
+            <div className="space-y-10">
 
               {workflow.map(
                 (step, index) => (

@@ -13,25 +13,42 @@ const SidebarHeader = ({
     mobile,
 }) => {
 
-    // Mobile drawer already has its own AXEL + close button
-    // header in WorkspaceLayout, so don't render this header there.
-    // if (mobile) {
-    //     return null;
-    // }
+    if (mobile) {
+        return (
+            <div className="axel-sidebar-header border-b border-[#E5E0D8] p-4 dark:border-[#36322E]">
+                <button
+                    type="button"
+                    onClick={onNewChat}
+                    className="axel-new-chat mb-2 flex min-h-11 w-full items-center gap-3 rounded-xl bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]"
+                >
+                    <Plus size={18} />
+                    <span>New Chat</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={onSearch}
+                    className="axel-sidebar-search flex min-h-11 w-full items-center gap-3 rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] px-4 py-2.5 text-left text-sm font-medium text-[#1C1917] transition hover:bg-[#EAE6DF] dark:border-[#36322E] dark:bg-[#181716] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
+                >
+                    <Search size={18} />
+                    <span>Search Chats</span>
+                </button>
+            </div>
+        );
+    }
 
     return (
 
-        <div className="
+        <div className="axel-sidebar-header
             border-b
-            border-slate-200
+            border-[#E5E0D8]
             p-4
-            dark:border-slate-800
+            dark:border-[#36322E]
         ">
 
             {/* Logo + Hamburger */}
 
             <div
-                className={`group relative mb-5 flex items-center ${
+                className={`group relative mb-4 flex items-center ${
                     collapsed
                         ? "justify-center"
                         : "justify-between"
@@ -44,11 +61,9 @@ const SidebarHeader = ({
                     className={`
                         flex
                         items-center
-                        gap-3
+                        gap-2.5
                         transition-all
                         duration-200
-                        sm:hidden
-                        lg:flex
 
                         ${
                             collapsed
@@ -58,39 +73,40 @@ const SidebarHeader = ({
                     `}
                 >
 
-                    <div className="
+                    <div className="axel-sidebar-logo
                         flex
-                        h-10
-                        w-10
+                        h-9
+                        w-9
                         shrink-0
                         items-center
                         justify-center
                         rounded-xl
-                        bg-gradient-to-br
-                        from-blue-600
-                        to-cyan-400
+                        bg-[#0F766E]
                         text-white
                         shadow-sm
+                        dark:bg-[#14B8A6]
+                        dark:text-[#181716]
                     ">
-                        <Sparkles size={20} />
+                        <Sparkles size={18} />
                     </div>
 
                     {!collapsed && (
                         <div>
                             <h1 className="
-                                text-lg
+                                text-base
                                 font-bold
-                                text-slate-900
-                                dark:text-white
+                                tracking-tight
+                                text-[#1C1917]
+                                dark:text-[#F5F3EF]
                             ">
                                 AXEL
                             </h1>
 
                             <p className="
-                                text-xs
-                                text-slate-500
-                                dark:text-slate-400
-
+                                text-[11px]
+                                font-medium
+                                text-[#78716C]
+                                dark:text-[#9E9790]
                             ">
                                 AI Workspace
                             </p>
@@ -107,27 +123,27 @@ const SidebarHeader = ({
                     onClick={() =>
                         setCollapsed(!collapsed)
                     }
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                     className={`
                         rounded-lg
-                        p-2
-                        text-slate-600
-                        transition-all
-                        duration-200
-                        hover:bg-slate-100
-                        hover:text-slate-900
+                        p-1.5
+                        text-[#78716C]
+                        transition-colors
+                        hover:bg-[#EAE6DF]
+                        hover:text-[#1C1917]
 
-                        dark:text-slate-300
-                        dark:hover:bg-[#2b2b2b]
-                        dark:hover:text-white
+                        dark:text-[#9E9790]
+                        dark:hover:bg-[#2B2825]
+                        dark:hover:text-[#F5F3EF]
 
                         ${
                             collapsed
                                 ? "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100"
-                                : "sm:hidden lg:block"
+                                : "block"
                         }
                     `}
                 >
-                    <PanelLeft size={20} />
+                    <PanelLeft size={18} />
                 </button>
 
             </div>
@@ -139,32 +155,32 @@ const SidebarHeader = ({
                 type="button"
                 onClick={onNewChat}
                 className={`
+                    axel-new-chat
                     mb-2
                     flex
                     w-full
                     items-center
                     rounded-xl
-                    transition-all
-                    duration-200
+                    transition-colors
+                    duration-150
 
-                    bg-blue-50
-                    text-blue-700
-                    hover:bg-blue-100
-                    hover:text-blue-800
-
-                    dark:bg-blue-600
-                    dark:text-white
-                    dark:hover:bg-blue-500
+                    bg-[#0F766E]
+                    text-white
+                    shadow-sm
+                    hover:bg-[#0D645D]
+                    dark:bg-[#14B8A6]
+                    dark:text-[#181716]
+                    dark:hover:bg-[#2DD4BF]
 
                     ${
                         collapsed
-                            ? "justify-center p-3"
-                            : "gap-3 px-4 py-3"
+                            ? "justify-center p-2.5"
+                            : "gap-2.5 px-3.5 py-2.5"
                     }
                 `}
             >
 
-                <Plus size={19} />
+                <Plus size={18} />
 
                 {!collapsed && (
                     <span className="text-sm font-semibold">
@@ -181,30 +197,34 @@ const SidebarHeader = ({
                 type="button"
                 onClick={onSearch}
                 className={`
+                    axel-sidebar-search
                     flex
                     w-full
                     items-center
                     rounded-xl
+                    border
+                    border-[#E5E0D8]
+                    bg-[#FAF9F6]
                     transition-colors
-                    duration-200
+                    duration-150
 
-                    text-slate-700
-                    hover:bg-slate-100
-                    hover:text-slate-900
+                    text-[#1C1917]
+                    hover:bg-[#EAE6DF]
 
-                    dark:text-slate-200
-                    dark:hover:bg-[#2b2b2b]
-                    dark:hover:text-white
+                    dark:border-[#36322E]
+                    dark:bg-[#181716]
+                    dark:text-[#F5F3EF]
+                    dark:hover:bg-[#2B2825]
 
                     ${
                         collapsed
-                            ? "justify-center p-3"
-                            : "gap-3 px-4 py-3"
+                            ? "justify-center p-2.5"
+                            : "gap-2.5 px-3.5 py-2.5"
                     }
                 `}
             >
 
-                <Search size={19} />
+                <Search size={18} className="text-[#78716C] dark:text-[#9E9790]" />
 
                 {!collapsed && (
                     <span className="text-sm font-medium">

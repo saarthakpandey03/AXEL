@@ -1,640 +1,622 @@
 @import "tailwindcss";
 
 /*
-  AXEL THEME SETUP
-
-  IMPORTANT:
-  - Light mode is the default.
-  - Dark mode is controlled by <html class="dark">.
-  - ThemeSection.jsx adds/removes "dark" and "light" classes.
+  AXEL WARM SAND & CHARCOAL EDITORIAL DESIGN SYSTEM
+  Inspired by Claude and Notion: minimal, editorial, warm, calm, eye-comfortable.
+  Consistent across all pages for both light and dark themes.
 */
 
 @custom-variant dark (&:where(.dark, .dark *));
-
 
 /* =========================================================
    BASE
 ========================================================= */
 
 * {
-    box-sizing: border-box;
+  box-sizing: border-box;
 }
 
 html,
 body,
 #root {
-    min-height: 100%;
-    width: 100%;
+  min-height: 100%;
+  width: 100%;
 }
 
 html {
-    transition:
-        background-color 0.25s ease,
-        color 0.25s ease;
+  overflow-x: clip;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
 
 body {
-    margin: 0;
-
-    background: var(--axel-bg);
-    color: var(--axel-text);
-
-    transition:
-        background-color 0.25s ease,
-        color 0.25s ease;
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--axel-bg);
+  color: var(--axel-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.011em;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
 
-
 /* =========================================================
-   LIGHT THEME
+   PALETTE TOKENS
 ========================================================= */
 
 :root,
 html.light {
-    color-scheme: light;
+  color-scheme: light;
 
-    --axel-bg: #ffffff;
-    --axel-bg-secondary: #f8fafc;
-    --axel-bg-tertiary: #f1f5f9;
+  /* Primary page background */
+  --axel-bg: #FAF9F6; /* Warm Alabaster */
+  /* Sidebars, secondary surfaces, input areas */
+  --axel-bg-secondary: #F3F1EC; /* Soft Warm Stone */
+  --axel-sidebar: #F3F1EC;
+  --axel-input: #F3F1EC;
 
-    --axel-surface: #ffffff;
-    --axel-surface-hover: #f1f5f9;
+  /* Elevated cards and white surfaces */
+  --axel-surface: #FFFFFF;
+  --axel-surface-hover: #EAE6DF; /* Warm Sand */
+  --axel-bg-tertiary: #EAE6DF;
 
-    --axel-border: #e2e8f0;
+  /* Deep Teal: primary actions, active states, icons, brand accents */
+  --axel-primary: #0F766E;
+  --axel-primary-hover: #0D645D;
+  /* Soft Teal Tint: selected nav items, active chat items */
+  --axel-primary-soft: #E6F2F0;
 
-    --axel-text: #0f172a;
-    --axel-text-secondary: #334155;
-    --axel-text-muted: #64748b;
+  /* User message bubbles & hover */
+  --axel-user-message: #EAE6DF; /* Warm Sand */
+  --axel-user-message-text: #1C1917; /* Soft Charcoal */
+  --axel-user-message-border: #DFD9CE;
 
-    --axel-input: #f8fafc;
+  /* Headings & primary text */
+  --axel-text: #1C1917; /* Soft Charcoal */
+  --axel-text-secondary: #44403C;
+  /* Secondary text */
+  --axel-text-muted: #78716C; /* Warm Grey */
+  --axel-timestamp: #A8A29E;
 
-    --axel-user-message: #e5e7eb;
-    --axel-user-message-text: #111827;
+  /* Subtle separators & borders */
+  --axel-border: #E5E0D8; /* Warm Borders */
+  --axel-input-border: #DCD6CC;
+  --axel-send-disabled: #D6D1C7;
+  --axel-white: #FFFFFF;
 
-    --axel-scrollbar-track: #f8fafc;
-    --axel-scrollbar-thumb: #cbd5e1;
+  --axel-scrollbar-track: #FAF9F6;
+  --axel-scrollbar-thumb: #D6D1C7;
+  --axel-shadow-subtle: 0 4px 20px rgba(28, 25, 23, 0.05);
+  --axel-shadow-elevated: 0 12px 32px rgba(28, 25, 23, 0.08);
 }
-
-
-/* =========================================================
-   DARK THEME
-========================================================= */
 
 html.dark {
-    color-scheme: dark;
+  color-scheme: dark;
 
-    --axel-bg: #171717;
-    --axel-bg-secondary: #181818;
-    --axel-bg-tertiary: #202020;
+  /* Primary page background (warm eye-comfortable dark charcoal, NOT pure black) */
+  --axel-bg: #181716;
+  /* Sidebars, secondary surfaces, input areas */
+  --axel-bg-secondary: #211F1D;
+  --axel-sidebar: #211F1D;
+  --axel-input: #23211F;
 
-    --axel-surface: #242424;
-    --axel-surface-hover: #2a2a2a;
+  /* Elevated cards */
+  --axel-surface: #242220;
+  --axel-surface-hover: #2B2825;
+  --axel-bg-tertiary: #2B2825;
 
-    --axel-border: #2a2a2a;
+  /* Deep Teal luminous dark accent */
+  --axel-primary: #14B8A6;
+  --axel-primary-hover: #2DD4BF;
+  /* Soft Teal Tint dark */
+  --axel-primary-soft: #182C29;
 
-    --axel-text: #ffffff;
-    --axel-text-secondary: #cbd5e1;
-    --axel-text-muted: #94a3b8;
+  /* User message bubbles */
+  --axel-user-message: #2E2B27;
+  --axel-user-message-text: #F5F3EF;
+  --axel-user-message-border: #423D37;
 
-    --axel-input: #2f2f2f;
+  /* Headings & primary text */
+  --axel-text: #F5F3EF; /* Soft Warm Alabaster */
+  --axel-text-secondary: #D4CECA;
+  /* Secondary text */
+  --axel-text-muted: #9E9790; /* Warm Grey */
+  --axel-timestamp: #807A74;
 
-    --axel-user-message: #2f2f2f;
-    --axel-user-message-text: #f8fafc;
+  /* Subtle separators & borders */
+  --axel-border: #36322E;
+  --axel-input-border: #423D38;
+  --axel-send-disabled: #383430;
+  --axel-white: #FFFFFF;
 
-    --axel-scrollbar-track: #171717;
-    --axel-scrollbar-thumb: #555555;
+  --axel-scrollbar-track: #181716;
+  --axel-scrollbar-thumb: #45403B;
+  --axel-shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.25);
+  --axel-shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
-
 
 /* =========================================================
    GLOBAL THEME SURFACES
 ========================================================= */
 
-html.light body {
-    background: var(--axel-bg);
-    color: var(--axel-text);
+html body {
+  background-color: var(--axel-bg);
+  color: var(--axel-text);
 }
-
-html.dark body {
-    background: var(--axel-bg);
-    color: var(--axel-text);
-}
-
 
 /* =========================================================
-   AXEL CHAT WINDOW
+   PRIMARY BUTTON STYLES
 ========================================================= */
 
-.axel-chat-window {
-    background-color: var(--axel-bg);
-    color: var(--axel-text);
+.axel-primary-button {
+  background-color: var(--axel-primary) !important;
+  color: #FFFFFF !important;
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: all 0.2s ease;
 }
 
+html.dark .axel-primary-button {
+  color: #181716 !important;
+}
+
+.axel-primary-button:hover {
+  background-color: var(--axel-primary-hover) !important;
+}
 
 /* =========================================================
-   AXEL CHAT INPUT
+   WORKSPACE & CHAT SURFACES
 ========================================================= */
 
-.axel-chat-input {
-    background-color: var(--axel-input);
-    border-color: var(--axel-border);
-    color: var(--axel-text);
+.axel-sidebar {
+  background: var(--axel-sidebar) !important;
+  border-right: 1px solid var(--axel-border);
 }
 
-.axel-chat-input input,
-.axel-chat-input textarea {
-    background-color: transparent;
-    color: var(--axel-text);
+.axel-workspace-header {
+  background: var(--axel-bg) !important;
+  color: var(--axel-text);
+  border-color: var(--axel-border) !important;
 }
 
-.axel-chat-input input::placeholder,
-.axel-chat-input textarea::placeholder {
-    color: var(--axel-text-muted);
+.axel-chat-window,
+.axel-chat-canvas {
+  background: var(--axel-bg) !important;
+  color: var(--axel-text) !important;
 }
-
-
-/* =========================================================
-   AXEL USER MESSAGE
-========================================================= */
 
 .axel-user-message {
-    background-color: var(--axel-user-message);
-    color: var(--axel-user-message-text);
+  background: var(--axel-user-message) !important;
+  color: var(--axel-user-message-text) !important;
+  border: 1px solid var(--axel-user-message-border) !important;
+  border-radius: 20px 20px 4px 20px !important;
 }
-
-
-/* =========================================================
-   AXEL AI MESSAGE
-========================================================= */
 
 .axel-ai-message {
-    background: transparent;
-    color: var(--axel-text);
+  color: var(--axel-text) !important;
+  line-height: 1.7 !important;
 }
 
+.axel-ai-avatar {
+  background: var(--axel-primary) !important;
+  color: #FFFFFF !important;
+}
+
+html.dark .axel-ai-avatar {
+  color: #181716 !important;
+}
+
+.axel-chat-timestamp {
+  color: var(--axel-timestamp) !important;
+  font-size: 11px;
+}
+
+/* Input area */
+.axel-input-shell {
+  background: var(--axel-bg) !important;
+}
+
+.axel-input-container {
+  background: var(--axel-input) !important;
+  border: 1px solid var(--axel-input-border) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--axel-shadow-subtle) !important;
+}
+
+.axel-input-container:focus-within {
+  border-color: var(--axel-primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--axel-primary) 15%, transparent),
+    var(--axel-shadow-subtle) !important;
+}
+
+.axel-input-container textarea {
+  color: var(--axel-text) !important;
+}
+
+.axel-input-container textarea::placeholder {
+  color: var(--axel-text-muted) !important;
+}
+
+.axel-control-button,
+.axel-remove-button {
+  color: var(--axel-text-muted) !important;
+}
+
+.axel-control-button:hover,
+.axel-remove-button:hover,
+.axel-upload-item:hover {
+  background: var(--axel-surface-hover) !important;
+  color: var(--axel-text) !important;
+}
+
+.axel-send-button[data-can-send="true"] {
+  background: var(--axel-primary) !important;
+  color: #FFFFFF !important;
+}
+
+html.dark .axel-send-button[data-can-send="true"] {
+  color: #181716 !important;
+}
+
+.axel-send-button[data-can-send="true"]:hover {
+  background: var(--axel-primary-hover) !important;
+}
+
+.axel-send-button[data-can-send="false"] {
+  background: var(--axel-send-disabled) !important;
+  color: var(--axel-text-muted) !important;
+}
+
+/* Sidebar chat history items */
+.axel-chat-history-item {
+  color: var(--axel-text) !important;
+  border-radius: 12px;
+  transition: all 0.15s ease;
+}
+
+.axel-chat-history-item:hover {
+  background: var(--axel-surface-hover) !important;
+}
+
+.axel-chat-history-item.is-active {
+  background: var(--axel-primary-soft) !important;
+  color: var(--axel-primary) !important;
+  font-weight: 500;
+}
+
+.axel-chat-history-item.is-active .axel-chat-history-icon {
+  color: var(--axel-primary) !important;
+}
+
+.axel-sidebar-header {
+  border-color: var(--axel-border) !important;
+}
+
+.axel-sidebar .axel-new-chat {
+  background: var(--axel-primary) !important;
+  color: #FFFFFF !important;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.16);
+}
+
+html.dark .axel-sidebar .axel-new-chat {
+  color: #181716 !important;
+}
+
+.axel-sidebar .axel-new-chat:hover {
+  background: var(--axel-primary-hover) !important;
+}
+
+.axel-sidebar-search {
+  background: var(--axel-bg) !important;
+  border: 1px solid var(--axel-border) !important;
+  color: var(--axel-text) !important;
+}
+
+.axel-sidebar-search:hover {
+  background: var(--axel-surface-hover) !important;
+}
+
+.axel-sidebar-profile {
+  background: var(--axel-surface) !important;
+  border: 1px solid var(--axel-border) !important;
+  color: var(--axel-text) !important;
+}
+
+.axel-sidebar-profile:hover {
+  background: var(--axel-surface-hover) !important;
+}
+
+.axel-sidebar-logo,
+.axel-sidebar-avatar {
+  background: var(--axel-primary) !important;
+  color: #FFFFFF !important;
+}
+
+html.dark .axel-sidebar-logo,
+html.dark .axel-sidebar-avatar {
+  color: #181716 !important;
+}
 
 /* =========================================================
-   PROFILE MODAL
+   SITE HEADER & FOOTER
 ========================================================= */
+
+.axel-site-navbar {
+  background: var(--axel-bg) !important;
+  color: var(--axel-text) !important;
+  border-bottom: 1px solid var(--axel-border) !important;
+}
+
+.axel-landing-hero {
+  background: var(--axel-bg) !important;
+  color: var(--axel-text) !important;
+}
+
+.axel-site-footer {
+  background: var(--axel-bg-secondary) !important;
+  color: var(--axel-text) !important;
+  border-top: 1px solid var(--axel-border) !important;
+}
+
+.axel-cta-surface {
+  background: var(--axel-bg-secondary) !important;
+  color: var(--axel-text) !important;
+}
+
+/* =========================================================
+   AUTH STYLES
+========================================================= */
+
+.axel-auth-shell {
+  background: var(--axel-bg) !important;
+  color: var(--axel-text) !important;
+}
+
+.axel-auth-glow {
+  background: color-mix(in srgb, var(--axel-primary) 8%, transparent);
+}
+
+.axel-auth-card {
+  background: var(--axel-surface) !important;
+  color: var(--axel-text) !important;
+  border: 1px solid var(--axel-border) !important;
+  box-shadow: var(--axel-shadow-elevated) !important;
+}
+
+.axel-auth-field {
+  background: var(--axel-bg-secondary) !important;
+  border: 1px solid var(--axel-border) !important;
+}
+
+.axel-auth-field:focus-within {
+  border-color: var(--axel-primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--axel-primary) 15%, transparent) !important;
+}
+
+.axel-auth-field input {
+  color: var(--axel-text) !important;
+}
+
+.axel-auth-field input::placeholder {
+  color: var(--axel-text-muted) !important;
+}
+
+.axel-auth-submit {
+  background: var(--axel-primary) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 14px rgba(15, 118, 110, 0.18);
+}
+
+html.dark .axel-auth-submit {
+  color: #181716 !important;
+}
+
+.axel-auth-submit:hover {
+  background: var(--axel-primary-hover) !important;
+}
+
+/* =========================================================
+   MODALS (PROFILE, SETTINGS, SEARCH, PLAN)
+========================================================= */
+
+.axel-markdown { min-width: 0; overflow-wrap: anywhere; line-height: 1.75; }
+.axel-markdown > * + * { margin-top: 0.9em; }
+.axel-markdown h1, .axel-markdown h2, .axel-markdown h3 { color: var(--axel-text); font-weight: 650; line-height: 1.3; margin-top: 1.25em; }
+.axel-markdown h1 { font-size: 1.45em; }
+.axel-markdown h2 { font-size: 1.25em; }
+.axel-markdown h3 { font-size: 1.1em; }
+.axel-markdown ul, .axel-markdown ol { padding-left: 1.5rem; }
+.axel-markdown ul { list-style: disc; }
+.axel-markdown ol { list-style: decimal; }
+.axel-markdown li + li { margin-top: .25em; }
+.axel-markdown blockquote { border-left: 3px solid var(--axel-primary); color: var(--axel-text-muted); padding-left: 1rem; }
+.axel-markdown hr { border-color: var(--axel-border); margin: 1.4em 0; }
+.axel-markdown a { color: var(--axel-primary); text-decoration: underline; text-underline-offset: 3px; }
+.axel-inline-code { border: 1px solid var(--axel-border); border-radius: .35rem; background: var(--axel-bg-secondary); padding: .12em .35em; font-size: .88em; }
+.axel-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: .92em; }
+.axel-markdown th, .axel-markdown td { border: 1px solid var(--axel-border); padding: .55rem .75rem; text-align: left; }
+.axel-markdown th { background: var(--axel-surface-secondary); font-weight: 650; }
+.axel-markdown tr:nth-child(even) td { background: color-mix(in srgb, var(--axel-surface-secondary) 45%, transparent); }
+.axel-markdown pre { overflow-x: auto; padding: 1rem; margin: 0; }
+.axel-code-block { overflow: hidden; border: 1px solid var(--axel-border); border-radius: .8rem; background: #242220; color: #f5f3ef; }
+.axel-code-header { display: flex; justify-content: space-between; align-items: center; padding: .5rem .8rem; border-bottom: 1px solid #45413d; color: #c9c3bd; font-size: .75rem; }
+.axel-code-header button { border-radius: .4rem; padding: .2rem .45rem; }
+.axel-code-header button:hover { background: #3a3733; color: white; }
 
 .axel-profile-modal {
-    background-color: var(--axel-surface);
-    color: var(--axel-text);
-    border-color: var(--axel-border);
+  background: var(--axel-surface) !important;
+  color: var(--axel-text) !important;
+  border: 1px solid var(--axel-border) !important;
+  box-shadow: var(--axel-shadow-elevated) !important;
 }
 
-.axel-profile-header {
-    border-color: var(--axel-border);
+.axel-setting-row {
+  border-bottom: 1px solid var(--axel-border) !important;
+  border-radius: 12px !important;
+  color: var(--axel-text) !important;
 }
 
-.axel-profile-item {
-    color: var(--axel-text);
+.axel-setting-row:hover {
+  background: var(--axel-surface-hover) !important;
 }
-
-.axel-profile-item:hover {
-    background-color: var(--axel-surface-hover);
-}
-
-.axel-profile-description {
-    color: var(--axel-text-muted);
-}
-
-.axel-profile-divider {
-    border-color: var(--axel-border);
-}
-
-
-/* =========================================================
-   LIGHT MODE — FIX HARD-CODED DARK TAILWIND CLASSES
-   ---------------------------------------------------------
-   Some existing AXEL components still contain classes such as
-   bg-[#171717], bg-[#2b2b2b], bg-black, text-white, etc.
-   These rules make those existing components respond correctly
-   to light mode without changing their JSX immediately.
-========================================================= */
-
-
-/* ---------- Backgrounds ---------- */
-
-html.light .bg-\[\#171717\] {
-    background-color: #ffffff !important;
-}
-
-html.light .bg-\[\#181818\] {
-    background-color: #f8fafc !important;
-}
-
-html.light .bg-\[\#202020\] {
-    background-color: #ffffff !important;
-}
-
-html.light .bg-\[\#242424\] {
-    background-color: #f8fafc !important;
-}
-
-html.light .bg-\[\#2a2a2a\] {
-    background-color: #e2e8f0 !important;
-}
-
-html.light .bg-\[\#2b2b2b\] {
-    background-color: #f1f5f9 !important;
-}
-
-html.light .bg-\[\#2f2f2f\] {
-    background-color: #e5e7eb !important;
-}
-
-html.light .bg-black {
-    background-color: #ffffff !important;
-}
-
-
-/* ---------- Text ---------- */
-
-html.light .text-white {
-    color: #0f172a !important;
-}
-
-html.light .text-slate-100 {
-    color: #1e293b !important;
-}
-
-html.light .text-slate-200 {
-    color: #334155 !important;
-}
-
-html.light .text-slate-300 {
-    color: #475569 !important;
-}
-
-html.light .text-slate-400 {
-    color: #64748b !important;
-}
-
-html.light .text-slate-500 {
-    color: #64748b !important;
-}
-
-
-/*
-  Keep white text where white is intentionally used:
-  - Blue buttons
-  - Gradient logo/avatar
-*/
-
-html.light .bg-blue-600.text-white,
-html.light .bg-blue-500.text-white,
-html.light .bg-blue-700.text-white,
-html.light .bg-gradient-to-r.text-white,
-html.light .bg-gradient-to-br.text-white {
-    color: #ffffff !important;
-}
-
-
-/* ---------- Borders ---------- */
-
-html.light .border-\[\#2a2a2a\] {
-    border-color: #e2e8f0 !important;
-}
-
-html.light .border-slate-700 {
-    border-color: #cbd5e1 !important;
-}
-
-html.light .border-slate-800 {
-    border-color: #e2e8f0 !important;
-}
-
-
-/* ---------- Hover ---------- */
-
-html.light .hover\:bg-slate-800:hover {
-    background-color: #f1f5f9 !important;
-}
-
-html.light .hover\:bg-\[\#2a2a2a\]:hover {
-    background-color: #f1f5f9 !important;
-}
-
-html.light .hover\:bg-\[\#2b2b2b\]:hover {
-    background-color: #e2e8f0 !important;
-}
-
-html.light .hover\:bg-\[\#303030\]:hover {
-    background-color: #e2e8f0 !important;
-}
-
-
-/* =========================================================
-   LIGHT MODE — SIDEBAR
-========================================================= */
-
-html.light aside {
-    background-color: #ffffff;
-    color: #0f172a;
-}
-
-html.light aside .text-white {
-    color: #0f172a !important;
-}
-
-html.light aside .text-slate-300 {
-    color: #475569 !important;
-}
-
-html.light aside .text-slate-400 {
-    color: #64748b !important;
-}
-
-html.light aside .text-slate-500 {
-    color: #64748b !important;
-}
-
-html.light aside .border-slate-700 {
-    border-color: #cbd5e1 !important;
-}
-
-html.light aside .border-slate-800 {
-    border-color: #e2e8f0 !important;
-}
-
-html.light aside .hover\:bg-slate-800:hover {
-    background-color: #f1f5f9 !important;
-}
-
-html.light aside .hover\:bg-\[\#2b2b2b\]:hover {
-    background-color: #f1f5f9 !important;
-}
-
-
-/*
-  Sidebar buttons that intentionally stay white-on-blue
-*/
-
-html.light aside .bg-blue-600 {
-    color: #ffffff !important;
-}
-
-html.light aside .bg-gradient-to-br {
-    color: #ffffff !important;
-}
-
-
-/* =========================================================
-   LIGHT MODE — PROFILE MODAL
-========================================================= */
-
-html.light .axel-profile-modal {
-    background-color: #ffffff !important;
-    color: #0f172a !important;
-    border-color: #e2e8f0 !important;
-}
-
-html.light .axel-profile-header {
-    border-color: #e2e8f0 !important;
-}
-
-html.light .axel-profile-item {
-    color: #0f172a !important;
-}
-
-html.light .axel-profile-item:hover {
-    background-color: #f1f5f9 !important;
-}
-
-html.light .axel-profile-description {
-    color: #64748b !important;
-}
-
-html.light .axel-profile-divider {
-    border-color: #e2e8f0 !important;
-}
-
-
-/* =========================================================
-   LIGHT MODE — MODAL INTERNAL DARK CLASSES
-========================================================= */
-
-html.light .axel-profile-modal .bg-\[\#181818\] {
-    background-color: #f8fafc !important;
-}
-
-html.light .axel-profile-modal .bg-\[\#171717\] {
-    background-color: #ffffff !important;
-}
-
-html.light .axel-profile-modal .bg-slate-900 {
-    background-color: #f1f5f9 !important;
-}
-
-html.light .axel-profile-modal .bg-slate-800 {
-    background-color: #e2e8f0 !important;
-}
-
-html.light .axel-profile-modal .text-white {
-    color: #0f172a !important;
-}
-
-html.light .axel-profile-modal .text-slate-300 {
-    color: #475569 !important;
-}
-
-html.light .axel-profile-modal .text-slate-400 {
-    color: #64748b !important;
-}
-
-html.light .axel-profile-modal .border-slate-700 {
-    border-color: #cbd5e1 !important;
-}
-
-html.light .axel-profile-modal .border-slate-800 {
-    border-color: #e2e8f0 !important;
-}
-
-
-/*
-  Preserve white icons/text inside blue gradient avatars/buttons
-  inside the profile modal.
-*/
-
-html.light .axel-profile-modal .bg-blue-600,
-html.light .axel-profile-modal .bg-blue-500,
-html.light .axel-profile-modal .bg-gradient-to-r,
-html.light .axel-profile-modal .bg-gradient-to-br {
-    color: #ffffff !important;
-}
-
-
-/* =========================================================
-   LIGHT MODE — INPUTS / TEXTAREA
-========================================================= */
-
-html.light input,
-html.light textarea {
-    color: #0f172a;
-}
-
-html.light input::placeholder,
-html.light textarea::placeholder {
-    color: #94a3b8;
-}
-
-
-/* =========================================================
-   LIGHT MODE — CHAT INPUT
-========================================================= */
-
-html.light .axel-chat-input {
-    background-color: #f8fafc;
-    border-color: #e2e8f0;
-    color: #0f172a;
-}
-
-
-/* Existing Tailwind chat-input container */
-
-html.light main .bg-\[\#2b2b2b\] {
-    background-color: #f8fafc !important;
-}
-
-html.light main .bg-\[\#2b2b2b\] textarea {
-    color: #0f172a !important;
-}
-
-html.light main .bg-\[\#2b2b2b\] textarea::placeholder {
-    color: #94a3b8 !important;
-}
-
-
-/* =========================================================
-   LIGHT MODE — USER MESSAGE
-========================================================= */
-
-html.light .axel-user-message {
-    background-color: #e5e7eb;
-    color: #111827;
-}
-
-
-/*
-  Fallback for the current MessageBubble JSX,
-  which uses bg-[#2f2f2f] for user messages.
-*/
-
-html.light main .bg-\[\#2f2f2f\] {
-    background-color: #e5e7eb !important;
-}
-
-
-/* =========================================================
-   LIGHT MODE — AI MESSAGE
-========================================================= */
-
-html.light .axel-ai-message {
-    background: transparent;
-    color: #0f172a;
-}
-
-
-/* =========================================================
-   DARK MODE — CHAT
-========================================================= */
-
-html.dark .axel-chat-window {
-    background-color: #171717;
-    color: #ffffff;
-}
-
-html.dark .axel-chat-input {
-    background-color: #2f2f2f;
-    border-color: #404040;
-    color: #ffffff;
-}
-
-html.dark .axel-user-message {
-    background-color: #2f2f2f;
-    color: #f8fafc;
-}
-
-html.dark .axel-ai-message {
-    background: transparent;
-    color: #f1f5f9;
-}
-
 
 /* =========================================================
    SCROLLBAR
 ========================================================= */
 
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
-html.light ::-webkit-scrollbar-track {
-    background: #f8fafc;
-}
-
-html.dark ::-webkit-scrollbar-track {
-    background: #171717;
-}
-
-html.light ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-}
-
-html.dark ::-webkit-scrollbar-thumb {
-    background: #555555;
+::-webkit-scrollbar-track {
+  background: var(--axel-scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-    border-radius: 999px;
+  background: var(--axel-scrollbar-thumb);
+  border-radius: 9999px;
 }
 
-html.light ::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+::-webkit-scrollbar-thumb:hover {
+  background: var(--axel-text-muted);
 }
-
-html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #64748b;
-}
-
 
 /* =========================================================
-   SMOOTH THEME TRANSITION
+   THEME HARMONIZATION CLASSES
+   (Ensures standard Tailwind slate/blue/neutral classes
+   harmonize with Warm Sand & Charcoal tokens)
 ========================================================= */
 
-html,
-body,
-button,
-input,
-textarea,
-main,
-aside,
-header,
-section,
-div {
-    transition:
-        background-color 0.2s ease,
-        border-color 0.2s ease,
-        color 0.2s ease;
+html.light .bg-white {
+  background-color: #FFFFFF;
 }
 
-
-/* =========================================================
-   MOBILE / ROOT SAFETY
-========================================================= */
-
-body {
-    overflow: scrolling;
+html.dark .bg-white {
+  background-color: var(--axel-surface);
 }
 
-button,
-input,
-textarea {
-    font: inherit;
+html.light .bg-slate-50,
+html.light .bg-gray-50,
+html.light .bg-zinc-50 {
+  background-color: var(--axel-bg-secondary);
 }
 
-button {
-    -webkit-tap-highlight-color: transparent;
+html.dark .bg-slate-50,
+html.dark .bg-gray-50,
+html.dark .bg-zinc-50 {
+  background-color: var(--axel-bg-secondary);
+}
+
+html.light .bg-slate-100,
+html.light .bg-gray-100,
+html.light .bg-zinc-100 {
+  background-color: var(--axel-bg-secondary);
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-gray-100,
+html.dark .bg-zinc-100 {
+  background-color: var(--axel-bg-tertiary);
+}
+
+/* Text mappings */
+html.light .text-slate-900,
+html.light .text-zinc-900,
+html.light .text-gray-900 {
+  color: var(--axel-text);
+}
+
+html.dark .text-slate-900,
+html.dark .text-zinc-900,
+html.dark .text-gray-900,
+html.dark .text-white {
+  color: var(--axel-text);
+}
+
+html.light .text-slate-700,
+html.light .text-slate-600,
+html.light .text-zinc-800,
+html.light .text-zinc-700 {
+  color: var(--axel-text-secondary);
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-slate-300,
+html.dark .text-slate-200,
+html.dark .text-zinc-300,
+html.dark .text-zinc-200 {
+  color: var(--axel-text-secondary);
+}
+
+html.light .text-slate-500,
+html.light .text-slate-400,
+html.light .text-gray-500,
+html.light .text-zinc-500 {
+  color: var(--axel-text-muted);
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-gray-400,
+html.dark .text-zinc-400 {
+  color: var(--axel-text-muted);
+}
+
+/* Borders */
+html.light .border-slate-100,
+html.light .border-slate-200,
+html.light .border-slate-300,
+html.light .border-gray-200,
+html.light .border-zinc-200 {
+  border-color: var(--axel-border);
+}
+
+html.dark .border-slate-700,
+html.dark .border-slate-800,
+html.dark .border-slate-900,
+html.dark .border-zinc-700,
+html.dark .border-zinc-800 {
+  border-color: var(--axel-border);
+}
+
+/* Accent blue / teal mappings to Deep Teal */
+html.light .text-blue-600,
+html.light .text-blue-700,
+html.dark .text-blue-400,
+html.dark .text-blue-300 {
+  color: var(--axel-primary);
+}
+
+html.light .bg-blue-50,
+html.light .bg-blue-100,
+html.dark .bg-blue-500\/10,
+html.dark .bg-blue-950\/50,
+html.dark .bg-blue-950\/40 {
+  background-color: var(--axel-primary-soft);
+}
+
+html.light .bg-blue-600,
+html.light .bg-blue-700,
+html.dark .bg-blue-600,
+html.dark .bg-blue-500 {
+  background-color: var(--axel-primary);
+}
+
+html.light .hover\:bg-blue-700:hover,
+html.light .hover\:bg-blue-600:hover,
+html.dark .hover\:bg-blue-700:hover,
+html.dark .hover\:bg-blue-500:hover {
+  background-color: var(--axel-primary-hover);
+}
+
+html.light .border-blue-100,
+html.light .border-blue-200,
+html.dark .border-blue-900,
+html.dark .border-blue-800 {
+  border-color: color-mix(in srgb, var(--axel-primary) 30%, transparent);
 }

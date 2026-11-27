@@ -32,58 +32,63 @@ const ProfileMenu = ({
 
             <div
                 className="
+                    axel-sidebar-header
                     border-t
-                    border-slate-200
-                    p-4
-                    dark:border-slate-800
+                    border-[#E5E0D8]
+                    p-3
+                    dark:border-[#36322E]
                 "
             >
 
                 <button
                     onClick={() => setOpen(true)}
                     className={`
+                        axel-sidebar-profile
                         flex
                         w-full
                         items-center
                         rounded-xl
+                        border
+                        border-[#E5E0D8]
+                        bg-white
+                        text-[#1C1917]
                         transition-colors
-                        duration-200
+                        duration-150
+                        hover:bg-[#EAE6DF]
 
-                        bg-slate-100
-                        text-slate-900
-                        hover:bg-slate-200
-
-                        dark:bg-slate-900
-                        dark:text-white
-                        dark:hover:bg-slate-800
+                        dark:border-[#36322E]
+                        dark:bg-[#242220]
+                        dark:text-[#F5F3EF]
+                        dark:hover:bg-[#2B2825]
 
                         ${
                             collapsed
                                 ? "justify-center p-2"
-                                : "justify-between p-3"
+                                : "justify-between p-2.5"
                         }
                     `}
                 >
 
                     {/* Profile */}
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5">
 
                         <div
-                            className="
+                            className="axel-sidebar-avatar
                                 flex
-                                h-10
-                                w-10
+                                h-8
+                                w-8
                                 shrink-0
                                 items-center
                                 justify-center
                                 rounded-full
-                                bg-gradient-to-r
-                                from-blue-500
-                                to-cyan-400
-                                font-semibold
+                                bg-[#0F766E]
+                                text-xs
+                                font-bold
                                 text-white
-                                shadow-lg
+                                shadow-xs
+                                dark:bg-[#14B8A6]
+                                dark:text-[#181716]
                             "
                         >
                             {initial}
@@ -91,14 +96,15 @@ const ProfileMenu = ({
 
 
                         {!collapsed && (
-                            <div className="text-left">
+                            <div className="text-left min-w-0">
 
                                 <p
                                     className="
-                                        text-sm
+                                        truncate
+                                        text-xs
                                         font-semibold
-                                        text-slate-900
-                                        dark:text-white
+                                        text-[#1C1917]
+                                        dark:text-[#F5F3EF]
                                     "
                                 >
                                     {userName}
@@ -106,9 +112,10 @@ const ProfileMenu = ({
 
                                 <p
                                     className="
-                                        text-xs
-                                        text-slate-500
-                                        dark:text-slate-400
+                                        truncate
+                                        text-[11px]
+                                        text-[#78716C]
+                                        dark:text-[#9E9790]
                                     "
                                 >
                                     Free Plan
@@ -124,10 +131,10 @@ const ProfileMenu = ({
 
                     {!collapsed && (
                         <ChevronUp
-                            size={18}
+                            size={16}
                             className="
-                                text-slate-500
-                                dark:text-slate-300
+                                text-[#78716C]
+                                dark:text-[#9E9790]
                             "
                         />
                     )}

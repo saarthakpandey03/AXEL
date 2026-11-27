@@ -37,9 +37,10 @@ const PlanModal = ({ onClose }) => {
             className="
                 fixed inset-0 z-[10000]
                 flex items-center justify-center
-                bg-black/50
+                bg-[#1C1917]/40
                 p-4
-                backdrop-blur-sm
+                backdrop-blur-xs
+                dark:bg-[#121110]/75
             "
             onClick={onClose}
         >
@@ -52,14 +53,14 @@ const PlanModal = ({ onClose }) => {
                     overflow-y-auto
                     rounded-3xl
                     border
-                    border-slate-200
-                    bg-white
+                    border-[#E5E0D8]
+                    bg-[#FAF9F6]
                     p-6
-                    text-slate-900
+                    text-[#1C1917]
                     shadow-2xl
-                    dark:border-slate-700
-                    dark:bg-[#202020]
-                    dark:text-white
+                    dark:border-[#36322E]
+                    dark:bg-[#181716]
+                    dark:text-[#F5F3EF]
                 "
                 onClick={(e) => e.stopPropagation()}
             >
@@ -72,10 +73,14 @@ const PlanModal = ({ onClose }) => {
                     className="
                         absolute right-4 top-4
                         rounded-xl p-2
-                        text-slate-500
-                        hover:bg-slate-100
-                        dark:text-slate-400
-                        dark:hover:bg-[#303030]
+                        text-[#78716C]
+                        hover:bg-[#EAE6DF]
+                        hover:text-[#1C1917]
+                        dark:text-[#9E9790]
+                        dark:hover:bg-[#2B2825]
+                        dark:hover:text-[#F5F3EF]
+                        transition-colors
+                        cursor-pointer
                     "
                 >
                     <X size={20} />
@@ -92,20 +97,20 @@ const PlanModal = ({ onClose }) => {
                             flex h-12 w-12
                             items-center justify-center
                             rounded-2xl
-                            bg-blue-100
-                            text-blue-600
-                            dark:bg-blue-500/10
-                            dark:text-blue-400
+                            bg-[#E6F2F0]
+                            text-[#0F766E]
+                            dark:bg-[#182C29]
+                            dark:text-[#14B8A6]
                         "
                     >
                         <Sparkles size={24} />
                     </div>
 
-                    <h2 className="text-3xl font-bold">
+                    <h2 className="text-3xl font-bold tracking-tight text-[#1C1917] dark:text-[#F5F3EF]">
                         Choose your AXEL plan
                     </h2>
 
-                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    <p className="mt-2 text-sm text-[#78716C] dark:text-[#9E9790]">
                         Upgrade your workspace when you need more.
                     </p>
 
@@ -125,10 +130,11 @@ const PlanModal = ({ onClose }) => {
                                 rounded-2xl
                                 border
                                 p-6
+                                transition-all
                                 ${
                                     plan.popular
-                                        ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10"
-                                        : "border-slate-200 dark:border-slate-700"
+                                        ? "border-[#0F766E] bg-[#E6F2F0]/40 shadow-xs dark:border-[#14B8A6] dark:bg-[#182C29]/40"
+                                        : "border-[#E5E0D8] bg-white dark:border-[#36322E] dark:bg-[#211F1D]"
                                 }
                             `}
                         >
@@ -138,10 +144,12 @@ const PlanModal = ({ onClose }) => {
                                     className="
                                         absolute right-4 top-4
                                         rounded-full
-                                        bg-blue-600
+                                        bg-[#0F766E]
                                         px-3 py-1
                                         text-xs font-semibold
                                         text-white
+                                        dark:bg-[#14B8A6]
+                                        dark:text-[#181716]
                                     "
                                 >
                                     Popular
@@ -149,22 +157,22 @@ const PlanModal = ({ onClose }) => {
                             )}
 
 
-                            <h3 className="text-xl font-bold">
+                            <h3 className="text-xl font-bold text-[#1C1917] dark:text-[#F5F3EF]">
                                 {plan.name}
                             </h3>
 
-                            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                            <p className="mt-2 text-sm text-[#78716C] dark:text-[#9E9790]">
                                 {plan.description}
                             </p>
 
                             <div className="mt-5">
 
-                                <span className="text-4xl font-black">
+                                <span className="text-4xl font-bold text-[#1C1917] dark:text-[#F5F3EF]">
                                     {plan.price}
                                 </span>
 
                                 {plan.name === "Pro" && (
-                                    <span className="text-sm text-slate-500">
+                                    <span className="text-sm text-[#78716C] dark:text-[#9E9790]">
                                         /month
                                     </span>
                                 )}
@@ -185,10 +193,10 @@ const PlanModal = ({ onClose }) => {
 
                                         <Check
                                             size={17}
-                                            className="shrink-0 text-blue-600"
+                                            className="shrink-0 text-[#0F766E] dark:text-[#14B8A6]"
                                         />
 
-                                        <span className="text-sm text-slate-600 dark:text-slate-300">
+                                        <span className="text-sm text-[#78716C] dark:text-[#9E9790]">
                                             {feature}
                                         </span>
 
@@ -207,11 +215,12 @@ const PlanModal = ({ onClose }) => {
                                     rounded-xl
                                     px-4 py-3
                                     text-sm font-semibold
-                                    transition
+                                    transition-colors
+                                    cursor-pointer
                                     ${
                                         plan.popular
-                                            ? "bg-blue-600 text-white hover:bg-blue-700"
-                                            : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-white dark:hover:bg-[#303030]"
+                                            ? "bg-[#0F766E] text-white hover:bg-[#0D655E] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#0D9488]"
+                                            : "border border-[#E5E0D8] text-[#1C1917] hover:bg-[#EAE6DF] dark:border-[#36322E] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
                                     }
                                 `}
                             >

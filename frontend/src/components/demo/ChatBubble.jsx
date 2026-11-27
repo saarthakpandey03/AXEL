@@ -20,19 +20,19 @@ const ChatBubble = () => {
       className="
         relative
         overflow-hidden
-        rounded-[36px]
+        rounded-[32px]
         border
-        border-slate-200
+        border-[#E5E0D8]
         bg-white
-        text-slate-900
-        shadow-[0_20px_80px_rgba(15,23,42,.08)]
+        text-[#1C1917]
+        shadow-[0_16px_50px_rgba(28,25,23,0.06)]
         transition-colors
         duration-300
 
-        dark:border-slate-800
-        dark:bg-[#202020]
-        dark:text-white
-        dark:shadow-[0_20px_80px_rgba(0,0,0,.35)]
+        dark:border-[#36322E]
+        dark:bg-[#242220]
+        dark:text-[#F5F3EF]
+        dark:shadow-[0_20px_60px_rgba(0,0,0,0.35)]
       "
     >
 
@@ -43,13 +43,13 @@ const ChatBubble = () => {
       <div
         className="
           border-b
-          border-slate-100
-          px-5
+          border-[#E5E0D8]
+          px-6
           py-5
           transition-colors
           duration-300
 
-          dark:border-slate-800
+          dark:border-[#36322E]
 
           sm:px-8
           sm:py-6
@@ -59,10 +59,11 @@ const ChatBubble = () => {
         <h3
           className="
             text-xl
-            font-black
-            text-slate-900
+            font-bold
+            tracking-tight
+            text-[#1C1917]
 
-            dark:text-white
+            dark:text-[#F5F3EF]
 
             sm:text-2xl
           "
@@ -72,11 +73,11 @@ const ChatBubble = () => {
 
         <p
           className="
-            mt-2
+            mt-1.5
             text-sm
-            text-slate-500
+            text-[#78716C]
 
-            dark:text-slate-400
+            dark:text-[#9E9790]
 
             sm:text-base
           "
@@ -93,16 +94,18 @@ const ChatBubble = () => {
 
       <div
         className="
-          space-y-7
-          p-5
+          space-y-6
+          p-6
 
-          sm:space-y-8
+          sm:space-y-7
           sm:p-8
         "
       >
 
         {/* =================================================
             USER MESSAGE
+            Fixed: in light mode Warm Sand (#EAE6DF) with Soft Charcoal text,
+                   in dark mode warm dark (#2E2B27) with light text.
         ================================================= */}
 
         <div className="flex justify-end">
@@ -110,32 +113,38 @@ const ChatBubble = () => {
           <div
             className="
               max-w-lg
-              rounded-3xl
-              bg-slate-900
+              rounded-[22px]
+              rounded-tr-md
+              border
+              border-[#DFD9CE]
+              bg-[#EAE6DF]
               px-5
               py-4
-              text-white
+              text-[#1C1917]
               shadow-sm
+              transition-colors
+              duration-300
 
-              dark:bg-white
-              dark:text-slate-900
+              dark:border-[#423D37]
+              dark:bg-[#2E2B27]
+              dark:text-[#F5F3EF]
 
               sm:px-6
-              sm:py-5
+              sm:py-4.5
             "
           >
 
-            <div className="mb-3 flex items-center gap-3">
+            <div className="mb-2.5 flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#9E9790]">
 
-              <User size={18} />
+              <User size={15} className="text-[#0F766E] dark:text-[#14B8A6]" />
 
-              <span className="font-semibold">
+              <span>
                 You
               </span>
 
             </div>
 
-            <p className="text-sm sm:text-base">
+            <p className="text-sm font-medium leading-relaxed sm:text-base text-[#1C1917] dark:text-[#F5F3EF]">
               Summarize this GitHub repository.
             </p>
 
@@ -153,7 +162,7 @@ const ChatBubble = () => {
           <motion.div
             initial={{
               opacity: 0,
-              y: 25,
+              y: 20,
             }}
 
             whileInView={{
@@ -166,23 +175,24 @@ const ChatBubble = () => {
             }}
 
             transition={{
-              duration: 0.6,
+              duration: 0.5,
             }}
 
             className="
               w-full
               max-w-xl
-              rounded-3xl
-              bg-slate-50
-              px-5
-              py-5
+              rounded-[26px]
+              border
+              border-[#E5E0D8]
+              bg-[#F3F1EC]
+              p-5
               transition-colors
               duration-300
 
-              dark:bg-[#292929]
+              dark:border-[#36322E]
+              dark:bg-[#1E1C1A]
 
-              sm:px-6
-              sm:py-6
+              sm:p-6
             "
           >
 
@@ -201,8 +211,12 @@ const ChatBubble = () => {
                   items-center
                   justify-center
                   rounded-full
-                  bg-blue-600
+                  bg-[#0F766E]
                   text-white
+                  shadow-sm
+
+                  dark:bg-[#14B8A6]
+                  dark:text-[#181716]
                 "
               >
                 <Bot size={18} />
@@ -213,9 +227,9 @@ const ChatBubble = () => {
                 <h4
                   className="
                     font-bold
-                    text-slate-900
+                    text-[#1C1917]
 
-                    dark:text-white
+                    dark:text-[#F5F3EF]
                   "
                 >
                   AXEL
@@ -223,10 +237,11 @@ const ChatBubble = () => {
 
                 <p
                   className="
-                    text-sm
-                    text-slate-500
+                    text-xs
+                    font-medium
+                    text-[#78716C]
 
-                    dark:text-slate-400
+                    dark:text-[#9E9790]
                   "
                 >
                   AI Workspace
@@ -241,7 +256,7 @@ const ChatBubble = () => {
                 PROCESSING STEPS
             ================================================= */}
 
-            <div className="space-y-4">
+            <div className="space-y-3">
 
               {steps.map((step, index) => (
 
@@ -250,7 +265,7 @@ const ChatBubble = () => {
 
                   initial={{
                     opacity: 0,
-                    x: -20,
+                    x: -16,
                   }}
 
                   whileInView={{
@@ -263,7 +278,7 @@ const ChatBubble = () => {
                   }}
 
                   transition={{
-                    delay: index * 0.25,
+                    delay: index * 0.18,
                   }}
 
                   className="
@@ -274,20 +289,20 @@ const ChatBubble = () => {
                 >
 
                   <CheckCircle2
-                    size={18}
+                    size={17}
                     className="
                       shrink-0
-                      text-green-500
-                      dark:text-green-400
+                      text-[#0F766E]
+                      dark:text-[#14B8A6]
                     "
                   />
 
                   <span
                     className="
                       text-sm
-                      text-slate-600
+                      text-[#44403C]
 
-                      dark:text-slate-300
+                      dark:text-[#D4CECA]
 
                       sm:text-base
                     "
@@ -314,7 +329,7 @@ const ChatBubble = () => {
                 }}
 
                 transition={{
-                  delay: 1.8,
+                  delay: 1.3,
                 }}
 
                 className="
@@ -331,7 +346,8 @@ const ChatBubble = () => {
                     w-2
                     animate-bounce
                     rounded-full
-                    bg-blue-500
+                    bg-[#0F766E]
+                    dark:bg-[#14B8A6]
                   "
                 />
 
@@ -341,7 +357,8 @@ const ChatBubble = () => {
                     w-2
                     animate-bounce
                     rounded-full
-                    bg-blue-500
+                    bg-[#0F766E]
+                    dark:bg-[#14B8A6]
                   "
                   style={{
                     animationDelay: ".15s",
@@ -354,7 +371,8 @@ const ChatBubble = () => {
                     w-2
                     animate-bounce
                     rounded-full
-                    bg-blue-500
+                    bg-[#0F766E]
+                    dark:bg-[#14B8A6]
                   "
                   style={{
                     animationDelay: ".3s",
@@ -364,10 +382,11 @@ const ChatBubble = () => {
                 <span
                   className="
                     ml-2
-                    text-sm
-                    text-slate-500
+                    text-xs
+                    font-medium
+                    text-[#78716C]
 
-                    dark:text-slate-400
+                    dark:text-[#9E9790]
                   "
                 >
                   Thinking...
@@ -383,7 +402,7 @@ const ChatBubble = () => {
               <motion.div
                 initial={{
                   opacity: 0,
-                  y: 20,
+                  y: 16,
                 }}
 
                 whileInView={{
@@ -392,22 +411,22 @@ const ChatBubble = () => {
                 }}
 
                 transition={{
-                  delay: 2.2,
-                  duration: 0.6,
+                  delay: 1.6,
+                  duration: 0.5,
                 }}
 
                 className="
-                  mt-6
+                  mt-5
                   rounded-2xl
                   border
-                  border-blue-100
-                  bg-blue-50
-                  p-4
+                  border-[#0F766E]/20
+                  bg-[#E6F2F0]
+                  p-4.5
                   transition-colors
                   duration-300
 
-                  dark:border-blue-900/60
-                  dark:bg-blue-950/40
+                  dark:border-[#14B8A6]/25
+                  dark:bg-[#162825]
 
                   sm:p-5
                 "
@@ -416,21 +435,18 @@ const ChatBubble = () => {
                 <p
                   className="
                     text-sm
-                    leading-7
-                    text-slate-700
+                    leading-relaxed
+                    text-[#1C1917]
 
-                    dark:text-slate-300
+                    dark:text-[#F5F3EF]
 
-                    sm:text-base
-                    sm:leading-8
+                    sm:text-[15px]
+                    sm:leading-7
                   "
                 >
-                  This repository is a full-stack MERN
-                  application using JWT authentication,
-                  protected routes, MongoDB as the database
-                  and Express APIs. It follows a modular
-                  architecture with reusable React components
-                  and demonstrates clean state management and
+                  This repository is a full-stack MERN application using JWT authentication,
+                  protected routes, MongoDB as the database and Express APIs. It follows a modular
+                  architecture with reusable React components and demonstrates clean state management and
                   scalable project structure.
                 </p>
 

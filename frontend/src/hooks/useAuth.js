@@ -21,6 +21,14 @@ const useAuth = () => {
                 JSON.stringify(data.user)
             );
 
+            // Start the authenticated workspace in a fresh conversation while
+            // retaining the user's saved recent chats.
+            localStorage.removeItem("session_id");
+            localStorage.removeItem("active_chat_id");
+            localStorage.removeItem("axel_messages");
+            const userId = data.user?.id || data.user?._id || data.user?.email;
+            if (userId) localStorage.removeItem(`axel_session_${userId}`);
+
             navigate("/workspace");
 
             return data;

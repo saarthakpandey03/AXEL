@@ -4,21 +4,18 @@ import SignUpForm from '../components/auth/SignUpForm'
 
 const SignUp = () => {
   return (
-    <div>
-        <div className="absolute top-4 left-10 z-20 hidden lg:flex lg:flex-col">
-
-        <h1 className="text-5xl font-black tracking-tight text-slate-900">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] dark:bg-[#181716] dark:text-[#F5F3EF]">
+      <div className="absolute top-10 left-12 z-20 hidden lg:flex lg:flex-col">
+        <h1 className="text-4xl font-black tracking-tight text-[#1C1917] dark:text-[#F5F3EF]">
           AXEL
         </h1>
-
-        <p className="mt-2 text-lg text-slate-500">
+        <p className="mt-1.5 text-sm font-medium text-[#78716C] dark:text-[#9E9790]">
           Your AI Workspace
         </p>
-
       </div>
-        <AuthLayout>
-  <SignUpForm />
-</AuthLayout>
+      <AuthLayout>
+        <SignUpForm />
+      </AuthLayout>
     </div>
   )
 }

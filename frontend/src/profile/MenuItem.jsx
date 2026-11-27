@@ -9,36 +9,41 @@ const MenuItem = ({
         <button
             onClick={onClick}
             className="
-                flex w-full items-center gap-4
-                rounded-2xl px-4 py-4
+                flex w-full items-center gap-3.5
+                rounded-xl px-3.5 py-3
                 text-left
-                text-white
-                transition
-                hover:bg-slate-800
+                text-[#1C1917]
+                transition-colors
+                duration-150
+                hover:bg-[#F3F1EC]
+                dark:text-[#F5F3EF]
+                dark:hover:bg-[#2B2825]
             "
         >
 
             <div className="
-                flex h-10 w-10 shrink-0
+                flex h-9 w-9 shrink-0
                 items-center justify-center
                 rounded-xl
-                bg-slate-700/50
+                bg-[#F3F1EC]
+                text-[#0F766E]
+                dark:bg-[#1E1C1A]
+                dark:text-[#14B8A6]
             ">
 
                 <Icon
-                    size={20}
-                    className="text-slate-300"
+                    size={18}
                 />
 
             </div>
 
             <div className="min-w-0">
 
-                <p className="font-medium">
+                <p className="text-sm font-semibold">
                     {title}
                 </p>
 
-                <p className="mt-0.5 text-sm text-slate-400">
+                <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#9E9790]">
                     {description}
                 </p>
 

@@ -131,6 +131,9 @@ async def add_loaded_collection(
     if not session_id or not collection:
         return
 
+    from backend.database.vectorDB import versioned_collection_name
+    collection = versioned_collection_name(collection)
+
     await sessions_collection.update_one(
         {
             "_id": session_id
@@ -141,6 +144,16 @@ async def add_loaded_collection(
             }
         },
         upsert=True
+    )
+
+
+async def remove_loaded_collection(session_id: str, collection: str):
+    if not session_id or not collection:
+        return
+    from backend.database.vectorDB import versioned_collection_name
+    await sessions_collection.update_one(
+        {"_id": session_id},
+        {"$pull": {"loaded_collections": versioned_collection_name(collection)}},
     )
 
 
@@ -160,6 +173,7 @@ async def get_loaded_collections(
         }
     )
 
+
     if not session:
         return []
 
@@ -172,6 +186,35 @@ async def get_loaded_collections(
         collections
         if isinstance(collections, list)
         else []
+    )
+
+
+async def save_attachment_metadata(session_id: str, attachment: dict):
+    if not session_id or not attachment.get("id"):
+        return
+    await sessions_collection.update_one(
+        {"_id": session_id},
+        {"$set": {f"attachments.{attachment['id']}": attachment}},
+        upsert=True,
+    )
+
+
+async def get_attachment_metadata(session_id: str, attachment_id: str):
+    if not session_id or not attachment_id:
+        return None
+    session = await sessions_collection.find_one(
+        {"_id": session_id},
+        {f"attachments.{attachment_id}": 1},
+    )
+    return (session or {}).get("attachments", {}).get(attachment_id)
+
+
+async def delete_attachment_metadata(session_id: str, attachment_id: str):
+    if not session_id or not attachment_id:
+        return
+    await sessions_collection.update_one(
+        {"_id": session_id},
+        {"$unset": {f"attachments.{attachment_id}": ""}},
     )
 
 

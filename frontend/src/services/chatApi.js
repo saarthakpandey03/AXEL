@@ -1,8 +1,11 @@
 import api from "./api";
 
 
-const getSessionId = () => {
+export const getSessionId = () => {
     try {
+        const currentSessionId = localStorage.getItem("session_id");
+        if (currentSessionId) return currentSessionId;
+
         const savedUser =
             localStorage.getItem("user");
 
@@ -51,6 +54,8 @@ const getSessionId = () => {
             );
         }
 
+        localStorage.setItem("session_id", sessionId);
+
 
         return sessionId;
 
@@ -69,7 +74,8 @@ const getSessionId = () => {
 export const sendMessage = async (
     message,
     provider = "gemini",
-    model = null
+    model = null,
+    voiceMode = false
 ) => {
 
     const sessionId =
@@ -82,6 +88,7 @@ export const sendMessage = async (
             message,
             provider,
             model,
+            voice_mode: voiceMode,
         },
         {
             headers: sessionId

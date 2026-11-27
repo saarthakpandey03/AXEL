@@ -19,7 +19,7 @@ COPY backend ./backend
 RUN mkdir -p \
     backend/uploads \
     backend/generated_images \
-    chroma_db
+    myDB
 
 EXPOSE 8000
 

@@ -15,18 +15,17 @@ const BillingSection = ({ onUpgrade }) => {
                 justify-between
                 rounded-2xl
                 border
-                border-blue-500/20
-                bg-blue-500/5
-                p-4
+                border-[#0F766E]/20
+                bg-[#E6F2F0]
+                p-3.5
                 text-left
                 transition-all
-                duration-200
-                hover:border-blue-500/40
-                hover:bg-blue-500/10
+                duration-150
+                hover:border-[#0F766E]/40
 
-                dark:border-blue-500/20
-                dark:bg-blue-500/5
-                dark:hover:bg-blue-500/10
+                dark:border-[#14B8A6]/25
+                dark:bg-[#182C29]
+                dark:hover:border-[#14B8A6]/45
             "
         >
 
@@ -35,34 +34,37 @@ const BillingSection = ({ onUpgrade }) => {
                 <div
                     className="
                         flex
-                        h-10
-                        w-10
+                        h-9
+                        w-9
                         items-center
                         justify-center
                         rounded-xl
-                        bg-blue-500/10
+                        bg-[#0F766E]/10
+                        text-[#0F766E]
+                        dark:bg-[#14B8A6]/15
+                        dark:text-[#14B8A6]
                     "
                 >
                     <Crown
-                        size={20}
-                        className="text-blue-500"
+                        size={18}
                     />
                 </div>
 
                 <div>
 
                     <p className="
-                        font-medium
-                        text-slate-900
-                        dark:text-white
+                        text-sm
+                        font-semibold
+                        text-[#1C1917]
+                        dark:text-[#F5F3EF]
                     ">
                         Free Plan
                     </p>
 
                     <p className="
-                        text-sm
-                        text-slate-500
-                        dark:text-slate-400
+                        text-xs
+                        text-[#78716C]
+                        dark:text-[#9E9790]
                     ">
                         Upgrade your AXEL experience
                     </p>
@@ -72,13 +74,14 @@ const BillingSection = ({ onUpgrade }) => {
             </div>
 
             <ArrowUpRight
-                size={18}
+                size={16}
                 className="
-                    text-blue-500
+                    text-[#0F766E]
                     transition-transform
-                    duration-200
+                    duration-150
                     group-hover:translate-x-0.5
                     group-hover:-translate-y-0.5
+                    dark:text-[#14B8A6]
                 "
             />
 

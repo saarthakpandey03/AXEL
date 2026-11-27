@@ -9,6 +9,20 @@ import {
 
 import { useState } from "react";
 import { sendMessage } from "../../services/chatApi";
+import { formatMessageTime } from "../../utils/messageTime";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+const MarkdownCode = ({ inline, className, children }) => {
+    const language = /language-([\w-]+)/.exec(className || "")?.[1];
+    const [copiedCode, setCopiedCode] = useState(false);
+    const code = String(children).replace(/\n$/, "");
+    if (inline) return <code className="axel-inline-code">{children}</code>;
+    return <div className="axel-code-block">
+        <div className="axel-code-header"><span>{language || "Code"}</span><button type="button" onClick={async () => { await navigator.clipboard.writeText(code); setCopiedCode(true); window.setTimeout(() => setCopiedCode(false), 1400); }}>{copiedCode ? "Copied" : "Copy"}</button></div>
+        <pre><code className={className}>{code}</code></pre>
+    </div>;
+};
 
 const MessageBubble = ({
     setMessages,
@@ -113,6 +127,7 @@ const MessageBubble = ({
                 id: crypto.randomUUID(),
 
                 role: "assistant",
+                createdAt: Date.now(),
 
                 content:
                     data?.answer ||
@@ -224,7 +239,7 @@ const MessageBubble = ({
     return (
 
         <div
-            className={`group mb-8 flex ${
+            className={`group mb-6 flex ${
                 isUser
                     ? "justify-end"
                     : "justify-start"
@@ -238,18 +253,21 @@ const MessageBubble = ({
             {!isUser && (
 
                 <div
-                    className="
+                    className="axel-ai-avatar
                         mr-3
                         flex
-                        h-10
-                        w-10
+                        h-8
+                        w-8
                         shrink-0
                         items-center
                         justify-center
                         rounded-full
-                        bg-blue-600
-                        font-semibold
+                        bg-[#0F766E]
+                        font-bold
+                        text-xs
                         text-white
+                        dark:bg-[#14B8A6]
+                        dark:text-[#181716]
                     "
                 >
                     A
@@ -261,7 +279,9 @@ const MessageBubble = ({
             <div
                 className="
                     flex
-                    max-w-[80%]
+                    min-w-0
+                    max-w-[90%]
+                    sm:max-w-[78%]
                     flex-col
                 "
             >
@@ -271,10 +291,10 @@ const MessageBubble = ({
                 ================================================= */}
 
                 <div
-                    className={`leading-7 transition-colors duration-300 ${
+                    className={`leading-relaxed transition-colors duration-200 ${
                         isUser
-                            ? "axel-user-message rounded-3xl px-6 py-4"
-                            : "axel-ai-message px-0 py-1"
+                            ? "axel-user-message rounded-[20px] rounded-tr-xs border border-[#DFD9CE] bg-[#EAE6DF] px-5 py-3.5 text-sm sm:text-base text-[#1C1917] shadow-xs dark:border-[#423D37] dark:bg-[#2E2B27] dark:text-[#F5F3EF]"
+                            : "axel-ai-message px-0 py-1 text-sm sm:text-base text-[#1C1917] dark:text-[#F5F3EF]"
                     }`}
                 >
 
@@ -301,8 +321,8 @@ const MessageBubble = ({
                                                 overflow-hidden
                                                 rounded-2xl
                                                 border
-                                                border-slate-700
-                                                bg-[#202020]
+                                                border-[#E5E0D8] bg-[#F3F1EC]
+                                                dark:border-[#36322E] dark:bg-[#242220]
                                             "
                                         >
 
@@ -316,7 +336,7 @@ const MessageBubble = ({
                                                 }
                                                 className="
                                                     block
-                                                    max-h-[420px]
+                                                    max-h-[380px]
                                                     max-w-full
                                                     rounded-2xl
                                                     object-contain
@@ -346,19 +366,27 @@ const MessageBubble = ({
                                                     items-center
                                                     gap-1.5
                                                     rounded-lg
-                                                    bg-black/20
-                                                    px-3
-                                                    py-1.5
+                                                    border
+                                                    border-[#E5E0D8]
+                                                    bg-[#F3F1EC]
+                                                    px-2.5
+                                                    py-1
                                                     text-xs
-                                                    text-slate-300
+                                                    font-medium
+                                                    text-[#44403C]
                                                     transition
-                                                    hover:bg-black/30
-                                                    hover:text-white
+                                                    hover:bg-[#EAE6DF]
+                                                    hover:text-[#1C1917]
+                                                    dark:border-[#36322E]
+                                                    dark:bg-[#242220]
+                                                    dark:text-[#D4CECA]
+                                                    dark:hover:bg-[#2B2825]
+                                                    dark:hover:text-[#F5F3EF]
                                                 "
                                             >
 
                                                 <ExternalLink
-                                                    size={13}
+                                                    size={12}
                                                 />
 
                                                 Open
@@ -376,19 +404,27 @@ const MessageBubble = ({
                                                     items-center
                                                     gap-1.5
                                                     rounded-lg
-                                                    bg-black/20
-                                                    px-3
-                                                    py-1.5
+                                                    border
+                                                    border-[#E5E0D8]
+                                                    bg-[#F3F1EC]
+                                                    px-2.5
+                                                    py-1
                                                     text-xs
-                                                    text-slate-300
+                                                    font-medium
+                                                    text-[#44403C]
                                                     transition
-                                                    hover:bg-black/30
-                                                    hover:text-white
+                                                    hover:bg-[#EAE6DF]
+                                                    hover:text-[#1C1917]
+                                                    dark:border-[#36322E]
+                                                    dark:bg-[#242220]
+                                                    dark:text-[#D4CECA]
+                                                    dark:hover:bg-[#2B2825]
+                                                    dark:hover:text-[#F5F3EF]
                                                 "
                                             >
 
                                                 <Download
-                                                    size={13}
+                                                    size={12}
                                                 />
 
                                                 Download
@@ -424,8 +460,8 @@ const MessageBubble = ({
                                                 overflow-hidden
                                                 rounded-2xl
                                                 border
-                                                border-slate-700
-                                                bg-[#202020]
+                                                border-[#E5E0D8] bg-[#F3F1EC]
+                                                dark:border-[#36322E] dark:bg-[#242220]
                                             "
                                         >
 
@@ -438,12 +474,12 @@ const MessageBubble = ({
                                                     "PDF preview"
                                                 }
                                                 className="
-                                                    h-[420px]
-                                                    w-[min(620px,70vw)]
+                                                    h-[380px]
+                                                    w-[min(620px,76vw)]
                                                     max-w-full
                                                     border-0
-                                                    bg-[#202020]
-                                                    text-white
+                                                    bg-[#FAF9F6] text-[#1C1917]
+                                                    dark:bg-[#181716] dark:text-[#F5F3EF]
                                                 "
                                             />
 
@@ -470,19 +506,27 @@ const MessageBubble = ({
                                                     items-center
                                                     gap-1.5
                                                     rounded-lg
-                                                    bg-black/20
-                                                    px-3
-                                                    py-1.5
+                                                    border
+                                                    border-[#E5E0D8]
+                                                    bg-[#F3F1EC]
+                                                    px-2.5
+                                                    py-1
                                                     text-xs
-                                                    text-slate-300
+                                                    font-medium
+                                                    text-[#44403C]
                                                     transition
-                                                    hover:bg-black/30
-                                                    hover:text-white
+                                                    hover:bg-[#EAE6DF]
+                                                    hover:text-[#1C1917]
+                                                    dark:border-[#36322E]
+                                                    dark:bg-[#242220]
+                                                    dark:text-[#D4CECA]
+                                                    dark:hover:bg-[#2B2825]
+                                                    dark:hover:text-[#F5F3EF]
                                                 "
                                             >
 
                                                 <ExternalLink
-                                                    size={13}
+                                                    size={12}
                                                 />
 
                                                 Open PDF
@@ -500,19 +544,27 @@ const MessageBubble = ({
                                                     items-center
                                                     gap-1.5
                                                     rounded-lg
-                                                    bg-black/20
-                                                    px-3
-                                                    py-1.5
+                                                    border
+                                                    border-[#E5E0D8]
+                                                    bg-[#F3F1EC]
+                                                    px-2.5
+                                                    py-1
                                                     text-xs
-                                                    text-slate-300
+                                                    font-medium
+                                                    text-[#44403C]
                                                     transition
-                                                    hover:bg-black/30
-                                                    hover:text-white
+                                                    hover:bg-[#EAE6DF]
+                                                    hover:text-[#1C1917]
+                                                    dark:border-[#36322E]
+                                                    dark:bg-[#242220]
+                                                    dark:text-[#D4CECA]
+                                                    dark:hover:bg-[#2B2825]
+                                                    dark:hover:text-[#F5F3EF]
                                                 "
                                             >
 
                                                 <Download
-                                                    size={13}
+                                                    size={12}
                                                 />
 
                                                 Download
@@ -570,7 +622,7 @@ const MessageBubble = ({
 
                         <div
                             className="
-                                space-y-3
+                                space-y-2.5
                             "
                         >
 
@@ -593,14 +645,14 @@ const MessageBubble = ({
                                     resize-none
                                     rounded-xl
                                     border
-                                    border-slate-600
-                                    bg-black/20
-                                    px-3
+                                    border-[#E5E0D8] bg-[#FAF9F6] text-[#1C1917]
+                                    dark:border-[#36322E] dark:bg-[#181716] dark:text-[#F5F3EF]
+                                    px-3.5
                                     py-2
-                                    text-white
+                                    text-sm
                                     outline-none
-                                    placeholder:text-slate-500
-                                    focus:border-blue-500
+                                    focus:border-[#0F766E]
+                                    dark:focus:border-[#14B8A6]
                                 "
                             />
 
@@ -625,11 +677,14 @@ const MessageBubble = ({
                                     className="
                                         rounded-lg
                                         px-3
-                                        py-2
-                                        text-sm
-                                        text-slate-400
+                                        py-1.5
+                                        text-xs
+                                        font-medium
+                                        text-[#78716C]
                                         transition
-                                        hover:bg-black/10
+                                        hover:bg-[#EAE6DF]
+                                        dark:text-[#9E9790]
+                                        dark:hover:bg-[#2B2825]
                                     "
                                 >
                                     Cancel
@@ -643,14 +698,17 @@ const MessageBubble = ({
                                     }
                                     className="
                                         rounded-lg
-                                        bg-blue-600
-                                        px-4
-                                        py-2
-                                        text-sm
-                                        font-medium
+                                        bg-[#0F766E]
+                                        px-3.5
+                                        py-1.5
+                                        text-xs
+                                        font-semibold
                                         text-white
                                         transition
-                                        hover:bg-blue-700
+                                        hover:bg-[#0D645D]
+                                        dark:bg-[#14B8A6]
+                                        dark:text-[#181716]
+                                        dark:hover:bg-[#2DD4BF]
                                     "
                                 >
                                     Update
@@ -669,19 +727,25 @@ const MessageBubble = ({
                         message.content && (
 
                             <div
-                                className="
-                                    whitespace-pre-wrap
-                                "
+                                className={isUser ? "whitespace-pre-wrap" : "axel-markdown"}
                             >
-                                {
-                                    message.content
-                                }
+                                {isUser ? message.content : <ReactMarkdown
+                                    remarkPlugins={[remarkGfm]}
+                                    components={{
+                                        code: MarkdownCode,
+                                        a: ({ href, children, ...props }) => <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>,
+                                    }}
+                                >{message.content}</ReactMarkdown>}
                             </div>
 
                         )
 
                     )}
 
+                </div>
+
+                <div className={`axel-chat-timestamp mt-1 px-1 text-[11px] text-[#A8A29E] dark:text-[#807A74] ${isUser ? "text-right" : "text-left"}`}>
+                    {formatMessageTime(message)}
                 </div>
 
 
@@ -693,7 +757,7 @@ const MessageBubble = ({
                     message.content && (
 
                         <div
-                            className={`mt-1 flex gap-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 ${
+                            className={`mt-1 flex gap-1 opacity-100 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 ${
                                 isUser
                                     ? "justify-end"
                                     : "justify-start"
@@ -712,26 +776,31 @@ const MessageBubble = ({
                                         ? "Copied"
                                         : "Copy"
                                 }
+                                aria-label="Copy message"
                                 className="
                                     rounded-lg
-                                    p-2
-                                    text-slate-400
-                                    transition
-                                    hover:bg-slate-700
-                                    hover:text-white
+                                    p-1.5
+                                    text-[#78716C]
+                                    transition-colors
+                                    hover:bg-[#EAE6DF]
+                                    hover:text-[#1C1917]
+                                    dark:text-[#9E9790]
+                                    dark:hover:bg-[#2B2825]
+                                    dark:hover:text-[#F5F3EF]
                                 "
                             >
 
                                 {copied ? (
 
                                     <Check
-                                        size={15}
+                                        size={14}
+                                        className="text-[#0F766E] dark:text-[#14B8A6]"
                                     />
 
                                 ) : (
 
                                     <Copy
-                                        size={15}
+                                        size={14}
                                     />
 
                                 )}
@@ -751,18 +820,22 @@ const MessageBubble = ({
                                         )
                                     }
                                     title="Edit"
+                                    aria-label="Edit message"
                                     className="
                                         rounded-lg
-                                        p-2
-                                        text-slate-400
-                                        transition
-                                        hover:bg-slate-700
-                                        hover:text-white
+                                        p-1.5
+                                        text-[#78716C]
+                                        transition-colors
+                                        hover:bg-[#EAE6DF]
+                                        hover:text-[#1C1917]
+                                        dark:text-[#9E9790]
+                                        dark:hover:bg-[#2B2825]
+                                        dark:hover:text-[#F5F3EF]
                                     "
                                 >
 
                                     <Pencil
-                                        size={15}
+                                        size={14}
                                     />
 
                                 </button>
@@ -795,16 +868,19 @@ const FileCard = ({
         <div
             className="
                 flex
-                min-w-[260px]
+                min-w-0
+                w-full
                 max-w-md
                 items-center
                 gap-3
-                rounded-2xl
+                rounded-xl
                 border
-                border-slate-600
-                bg-[#303030]
-                px-4
-                py-3
+                border-[#E5E0D8]
+                bg-[#F3F1EC]
+                dark:border-[#36322E]
+                dark:bg-[#242220]
+                px-3.5
+                py-2.5
             "
         >
 
@@ -813,21 +889,21 @@ const FileCard = ({
             <div
                 className="
                     flex
-                    h-11
-                    w-11
+                    h-9
+                    w-9
                     shrink-0
                     items-center
                     justify-center
-                    rounded-xl
-                    bg-slate-700
+                    rounded-lg
+                    bg-[#EAE6DF]
+                    text-[#0F766E]
+                    dark:bg-[#2B2825]
+                    dark:text-[#14B8A6]
                 "
             >
 
                 <FileText
-                    size={22}
-                    className="
-                        text-slate-300
-                    "
+                    size={18}
                 />
 
             </div>
@@ -845,9 +921,9 @@ const FileCard = ({
                 <p
                     className="
                         truncate
-                        text-sm
-                        font-medium
-                        text-white
+                        text-xs
+                        font-semibold
+                        text-[#1C1917] dark:text-[#F5F3EF]
                     "
                 >
                     {
@@ -859,9 +935,8 @@ const FileCard = ({
 
                 <p
                     className="
-                        mt-1
-                        text-xs
-                        text-slate-400
+                        text-[11px]
+                        text-[#78716C] dark:text-[#9E9790]
                     "
                 >
                     {
@@ -878,7 +953,7 @@ const FileCard = ({
 
                     <div
                         className="
-                            mt-2
+                            mt-1.5
                             flex
                             gap-2
                         "
@@ -893,8 +968,10 @@ const FileCard = ({
                                 }
                                 className="
                                     text-xs
-                                    text-blue-400
-                                    hover:text-blue-300
+                                    font-medium
+                                    text-[#0F766E]
+                                    hover:underline
+                                    dark:text-[#14B8A6]
                                 "
                             >
                                 Open
@@ -912,8 +989,10 @@ const FileCard = ({
                                 }
                                 className="
                                     text-xs
-                                    text-blue-400
-                                    hover:text-blue-300
+                                    font-medium
+                                    text-[#0F766E]
+                                    hover:underline
+                                    dark:text-[#14B8A6]
                                 "
                             >
                                 Download

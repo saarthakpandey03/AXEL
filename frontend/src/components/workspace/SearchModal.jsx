@@ -124,10 +124,11 @@ const SearchModal = ({
                 flex
                 items-start
                 justify-center
-                bg-black/50
+                bg-[#1C1917]/35
                 px-4
-                pt-[10vh]
-                backdrop-blur-sm
+                pt-[12vh]
+                backdrop-blur-xs
+                dark:bg-[#121110]/75
             "
             onMouseDown={(e) => {
 
@@ -142,16 +143,18 @@ const SearchModal = ({
                 className="
                     flex
                     w-full
-                    max-w-2xl
+                    max-w-xl
                     flex-col
                     overflow-hidden
                     rounded-2xl
                     border
-                    border-slate-200
+                    border-[#E5E0D8]
                     bg-white
-                    shadow-2xl
-                    dark:border-slate-700
-                    dark:bg-[#202020]
+                    shadow-xl
+                    transition-colors
+                    duration-200
+                    dark:border-[#36322E]
+                    dark:bg-[#242220]
                 "
             >
 
@@ -163,19 +166,19 @@ const SearchModal = ({
                         items-center
                         gap-3
                         border-b
-                        border-slate-200
-                        px-5
-                        py-4
-                        dark:border-slate-700
+                        border-[#E5E0D8]
+                        px-4.5
+                        py-3.5
+                        dark:border-[#36322E]
                     "
                 >
 
                     <Search
-                        size={21}
+                        size={19}
                         className="
                             shrink-0
-                            text-slate-500
-                            dark:text-slate-400
+                            text-[#78716C]
+                            dark:text-[#9E9790]
                         "
                     />
 
@@ -191,12 +194,12 @@ const SearchModal = ({
                             min-w-0
                             flex-1
                             bg-transparent
-                            text-base
-                            text-slate-900
+                            text-sm
+                            text-[#1C1917]
                             outline-none
-                            placeholder:text-slate-400
-                            dark:text-white
-                            dark:placeholder:text-slate-500
+                            placeholder:text-[#A8A29E]
+                            dark:text-[#F5F3EF]
+                            dark:placeholder:text-[#78716C]
                         "
                     />
 
@@ -205,17 +208,17 @@ const SearchModal = ({
                         onClick={onClose}
                         className="
                             rounded-lg
-                            p-2
-                            text-slate-500
-                            transition
-                            hover:bg-slate-100
-                            hover:text-slate-900
-                            dark:text-slate-400
-                            dark:hover:bg-slate-800
-                            dark:hover:text-white
+                            p-1.5
+                            text-[#78716C]
+                            transition-colors
+                            hover:bg-[#F3F1EC]
+                            hover:text-[#1C1917]
+                            dark:text-[#9E9790]
+                            dark:hover:bg-[#2B2825]
+                            dark:hover:text-[#F5F3EF]
                         "
                     >
-                        <X size={19} />
+                        <X size={17} />
                     </button>
 
                 </div>
@@ -223,7 +226,7 @@ const SearchModal = ({
 
                 {/* ================= RESULTS ================= */}
 
-                <div className="max-h-[60vh] overflow-y-auto p-2">
+                <div className="max-h-[55vh] overflow-y-auto p-2">
 
                     {results.length === 0 ? (
 
@@ -234,26 +237,26 @@ const SearchModal = ({
                                 items-center
                                 justify-center
                                 px-6
-                                py-16
+                                py-12
                                 text-center
                             "
                         >
 
                             <Search
-                                size={30}
+                                size={26}
                                 className="
-                                    mb-4
-                                    text-slate-300
-                                    dark:text-slate-600
+                                    mb-3
+                                    text-[#D6D1C7]
+                                    dark:text-[#45403B]
                                 "
                             />
 
                             <p
                                 className="
-                                    text-sm
-                                    font-medium
-                                    text-slate-700
-                                    dark:text-slate-200
+                                    text-xs
+                                    font-semibold
+                                    text-[#1C1917]
+                                    dark:text-[#F5F3EF]
                                 "
                             >
                                 No conversations found
@@ -262,12 +265,12 @@ const SearchModal = ({
                             <p
                                 className="
                                     mt-1
-                                    text-xs
-                                    text-slate-400
+                                    text-[11px]
+                                    text-[#78716C]
+                                    dark:text-[#9E9790]
                                 "
                             >
-                                Try searching for a chat name
-                                or message.
+                                Try searching for another topic or title.
                             </p>
 
                         </div>
@@ -308,14 +311,14 @@ const SearchModal = ({
                                             flex
                                             w-full
                                             items-start
-                                            gap-4
+                                            gap-3
                                             rounded-xl
-                                            px-4
-                                            py-4
+                                            px-3.5
+                                            py-3
                                             text-left
-                                            transition
-                                            hover:bg-slate-100
-                                            dark:hover:bg-[#2b2b2b]
+                                            transition-colors
+                                            hover:bg-[#F3F1EC]
+                                            dark:hover:bg-[#2B2825]
                                         "
                                     >
 
@@ -325,20 +328,20 @@ const SearchModal = ({
                                             className="
                                                 mt-0.5
                                                 flex
-                                                h-9
-                                                w-9
+                                                h-8
+                                                w-8
                                                 shrink-0
                                                 items-center
                                                 justify-center
                                                 rounded-lg
-                                                bg-slate-100
-                                                text-slate-600
-                                                dark:bg-slate-800
-                                                dark:text-slate-300
+                                                bg-[#EAE6DF]
+                                                text-[#0F766E]
+                                                dark:bg-[#1E1C1A]
+                                                dark:text-[#14B8A6]
                                             "
                                         >
                                             <MessageSquare
-                                                size={17}
+                                                size={15}
                                             />
                                         </div>
 
@@ -350,10 +353,10 @@ const SearchModal = ({
                                             <p
                                                 className="
                                                     truncate
-                                                    text-sm
+                                                    text-xs
                                                     font-semibold
-                                                    text-slate-900
-                                                    dark:text-white
+                                                    text-[#1C1917]
+                                                    dark:text-[#F5F3EF]
                                                 "
                                             >
                                                 {title}
@@ -363,12 +366,12 @@ const SearchModal = ({
 
                                                 <p
                                                     className="
-                                                        mt-1
+                                                        mt-0.5
                                                         line-clamp-2
-                                                        text-xs
-                                                        leading-5
-                                                        text-slate-500
-                                                        dark:text-slate-400
+                                                        text-[11px]
+                                                        leading-relaxed
+                                                        text-[#78716C]
+                                                        dark:text-[#9E9790]
                                                     "
                                                 >
                                                     {lastMessage}
@@ -387,11 +390,12 @@ const SearchModal = ({
                                                 shrink-0
                                                 items-center
                                                 gap-1
-                                                text-xs
-                                                text-slate-400
+                                                text-[10px]
+                                                text-[#A8A29E]
+                                                dark:text-[#807A74]
                                             "
                                         >
-                                            <Clock3 size={13} />
+                                            <Clock3 size={12} />
 
                                             <span>
                                                 {chat.date ||

@@ -6,7 +6,8 @@ async def process_message(
     session_id: str,
     message: str,
     provider: str = "gemini",
-    model: str | None = None
+    model: str | None = None,
+    voice_mode: bool = False,
 ):
 
     input_type = detect_input_type(message)
@@ -28,7 +29,7 @@ async def process_message(
 
         from backend.services.ingest import ingest_youtube
 
-        return ingest_youtube(
+        return await ingest_youtube(
             session_id,
             message
         )
@@ -38,7 +39,7 @@ async def process_message(
 
         from backend.services.ingest import ingest_website
 
-        return ingest_website(
+        return await ingest_website(
             session_id,
             message
         )
@@ -48,7 +49,7 @@ async def process_message(
 
         from backend.services.ingest import ingest_github
 
-        return ingest_github(
+        return await ingest_github(
             session_id,
             message
         )
@@ -58,7 +59,7 @@ async def process_message(
 
         from backend.services.ingest import ingest_image
 
-        return ingest_image(
+        return await ingest_image(
             session_id=session_id,
             image_path=message,
             provider=provider,
@@ -70,7 +71,7 @@ async def process_message(
 
         from backend.services.ingest import ingest_document
 
-        return ingest_document(
+        return await ingest_document(
             session_id,
             message
         )
@@ -80,7 +81,7 @@ async def process_message(
 
         from backend.services.ingest import ingest_folder
 
-        return ingest_folder(
+        return await ingest_folder(
             session_id,
             message
         )
@@ -100,7 +101,8 @@ async def process_message(
 
             provider=provider,
 
-            model=model
+            model=model,
+            voice_mode=voice_mode,
 
         )
 

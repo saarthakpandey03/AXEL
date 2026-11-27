@@ -53,12 +53,12 @@ export default function LiveDemo() {
       className="
         relative
         overflow-hidden
-        bg-[#fafafa]
+        bg-[#FAF9F6]
         py-24
         transition-colors
         duration-300
 
-        dark:bg-[#171717]
+        dark:bg-[#181716]
 
         sm:py-28
         lg:py-32
@@ -79,8 +79,8 @@ export default function LiveDemo() {
             key={index}
 
             animate={{
-              y: [0, -18, 0],
-              rotate: [0, 8, -8, 0],
+              y: [0, -14, 0],
+              rotate: [0, 6, -6, 0],
             }}
 
             transition={{
@@ -98,31 +98,31 @@ export default function LiveDemo() {
             className="
               absolute
               hidden
-              h-16
-              w-16
+              h-14
+              w-14
               items-center
               justify-center
               rounded-2xl
               border
-              border-slate-100
+              border-[#E5E0D8]
               bg-white
-              shadow-xl
+              shadow-md
               transition-colors
               duration-300
 
-              dark:border-slate-800
-              dark:bg-[#242424]
-              dark:shadow-[0_15px_40px_rgba(0,0,0,0.35)]
+              dark:border-[#36322E]
+              dark:bg-[#242220]
+              dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]
 
               lg:flex
             "
           >
 
             <Icon
-              size={28}
+              size={24}
               className="
-                text-blue-600
-                dark:text-blue-400
+                text-[#0F766E]
+                dark:text-[#14B8A6]
               "
             />
 
@@ -150,23 +150,25 @@ export default function LiveDemo() {
 
         <div className="text-center">
 
-
           {/* Badge */}
 
           <span
             className="
               inline-flex
               rounded-full
-              bg-blue-100
-              px-5
-              py-2
-              text-sm
+              border
+              border-[#0F766E]/20
+              bg-[#E6F2F0]
+              px-4.5
+              py-1.5
+              text-xs
               font-semibold
-              tracking-wide
-              text-blue-600
+              tracking-wider
+              text-[#0F766E]
 
-              dark:bg-blue-500/10
-              dark:text-blue-400
+              dark:border-[#14B8A6]/25
+              dark:bg-[#182C29]
+              dark:text-[#14B8A6]
             "
           >
             LIVE DEMO
@@ -177,26 +179,26 @@ export default function LiveDemo() {
 
           <h2
             className="
-              mt-6
-              text-4xl
+              mt-5
+              text-3xl
               font-black
               tracking-tight
-              text-slate-900
+              text-[#1C1917]
               transition-colors
               duration-300
 
-              dark:text-white
+              dark:text-[#F5F3EF]
 
-              sm:text-5xl
-              lg:text-6xl
+              sm:text-4xl
+              lg:text-5xl
             "
           >
             See AXEL{" "}
 
             <span
               className="
-                text-blue-600
-                dark:text-blue-400
+                text-[#0F766E]
+                dark:text-[#14B8A6]
               "
             >
               in Action
@@ -210,20 +212,19 @@ export default function LiveDemo() {
           <p
             className="
               mx-auto
-              mt-6
-              max-w-3xl
+              mt-4
+              max-w-2xl
               text-base
               leading-7
-              text-slate-500
+              text-[#78716C]
 
-              dark:text-slate-400
+              dark:text-[#9E9790]
 
               sm:text-lg
-              sm:leading-8
             "
           >
             Upload anything. Ask naturally. Watch AXEL
-            retrieve, reason and answer in seconds.
+            retrieve, reason and answer with clarity.
           </p>
 
 
@@ -231,12 +232,12 @@ export default function LiveDemo() {
               CHAT DEMO
           ================================================= */}
 
-          <div className="mt-14 sm:mt-20">
+          <div className="mt-12 sm:mt-16">
 
             <motion.div
               initial={{
                 opacity: 0,
-                y: 40,
+                y: 30,
               }}
 
               whileInView={{
@@ -249,50 +250,49 @@ export default function LiveDemo() {
               }}
 
               transition={{
-                duration: 0.8,
+                duration: 0.6,
               }}
 
               className="
                 relative
                 mx-auto
-                max-w-5xl
+                max-w-4xl
               "
             >
 
-              {/* Blue Glow */}
+              {/* Subtle Warm Teal Glow */}
 
               <div
                 className="
+                  pointer-events-none
                   absolute
-                  -left-24
+                  -left-16
                   top-1/2
-                  h-72
-                  w-72
+                  h-64
+                  w-64
                   -translate-y-1/2
                   rounded-full
-                  bg-blue-500/10
-                  blur-[120px]
+                  bg-[#0F766E]/8
+                  blur-[100px]
 
-                  dark:bg-blue-500/15
+                  dark:bg-[#14B8A6]/10
                 "
               />
 
-
-              {/* Cyan Glow */}
-
               <div
                 className="
+                  pointer-events-none
                   absolute
-                  -right-24
+                  -right-16
                   top-1/2
-                  h-72
-                  w-72
+                  h-64
+                  w-64
                   -translate-y-1/2
                   rounded-full
-                  bg-cyan-400/10
-                  blur-[120px]
+                  bg-[#EAE6DF]/40
+                  blur-[100px]
 
-                  dark:bg-cyan-400/15
+                  dark:bg-[#2B2825]/40
                 "
               />
 
@@ -324,13 +324,13 @@ export default function LiveDemo() {
           absolute
           bottom-0
           left-0
-          h-40
+          h-28
           w-full
           bg-gradient-to-t
-          from-white
+          from-[#FAF9F6]
           to-transparent
 
-          dark:from-[#171717]
+          dark:from-[#181716]
         "
       />
 

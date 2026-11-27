@@ -1,12 +1,18 @@
+import asyncio
+
 from backend.core.rag import index_document
 from backend.core.session import add_loaded_collection
 
 
-def ingest_youtube(session_id: str, url: str):
+class FileExtractionError(ValueError):
+    """An uploaded file could not be parsed as readable content."""
+
+
+async def ingest_youtube(session_id: str, url: str):
 
     from backend.loaders.youtube import load as load_yt
 
-    text = load_yt(url)
+    text = await asyncio.to_thread(load_yt, url)
 
     if not text.strip():
         return {
@@ -14,15 +20,16 @@ def ingest_youtube(session_id: str, url: str):
             "message": "No content found in YouTube video."
         }
 
-    index_document(
+    index_result = await asyncio.to_thread(
+        index_document,
         text=text,
         collection_name="youtube_data",
         session_id=session_id
     )
 
-    add_loaded_collection(
+    await add_loaded_collection(
         session_id,
-        "youtube_data"
+        index_result["collection_name"]
     )
 
     return {
@@ -32,11 +39,11 @@ def ingest_youtube(session_id: str, url: str):
     }
 
 
-def ingest_website(session_id: str, url: str):
+async def ingest_website(session_id: str, url: str):
 
     from backend.loaders.website import load as load_website
 
-    text = load_website(url)
+    text = await asyncio.to_thread(load_website, url)
 
     if not text.strip():
         return {
@@ -44,15 +51,16 @@ def ingest_website(session_id: str, url: str):
             "message": "No content found on website."
         }
 
-    index_document(
+    index_result = await asyncio.to_thread(
+        index_document,
         text=text,
         collection_name="website_data",
         session_id=session_id
     )
 
-    add_loaded_collection(
+    await add_loaded_collection(
         session_id,
-        "website_data"
+        index_result["collection_name"]
     )
 
     return {
@@ -62,41 +70,54 @@ def ingest_website(session_id: str, url: str):
     }
 
 
-def ingest_document(session_id: str, file_path: str):
+async def ingest_document(session_id: str, file_path: str, filename: str | None = None):
 
     from backend.loaders.document import load as load_document
 
-    text = load_document(file_path)
+    try:
+        text = await asyncio.to_thread(load_document, file_path)
+    except Exception as error:
+        raise FileExtractionError(str(error)) from error
 
     if not text.strip():
-        return {
-            "status": "error",
-            "message": "Document is empty."
-        }
+        raise FileExtractionError("Document is empty.")
 
-    index_document(
+    index_result = await asyncio.to_thread(
+        index_document,
         text=text,
         collection_name="document_data",
-        session_id=session_id
+        session_id=session_id,
+        filename=filename or file_path.rsplit("/", 1)[-1],
+        file_type=file_path.rsplit(".", 1)[-1].lower(),
     )
 
-    add_loaded_collection(
-        session_id,
-        "document_data"
-    )
+    try:
+        await add_loaded_collection(session_id, index_result["collection_name"])
+    except Exception:
+        from backend.database.vectorDB import delete_indexed_document
+        from backend.core.session import remove_loaded_collection
+        await asyncio.to_thread(
+            delete_indexed_document,
+            index_result["collection_name"],
+            index_result["document_id"],
+            session_id,
+        )
+        await remove_loaded_collection(session_id, index_result["collection_name"])
+        raise
 
     return {
         "status": "success",
         "source": "document",
-        "message": "Document indexed successfully."
+        "message": "Document indexed successfully.",
+        "index": index_result,
     }
 
 
-def ingest_github(session_id: str, url: str):
+async def ingest_github(session_id: str, url: str):
 
     from backend.loaders.github import load as load_github
 
-    text = load_github(url)
+    text = await asyncio.to_thread(load_github, url)
 
     if not text.strip():
         return {
@@ -104,15 +125,16 @@ def ingest_github(session_id: str, url: str):
             "message": "No code found in repository."
         }
 
-    index_document(
+    index_result = await asyncio.to_thread(
+        index_document,
         text=text,
         collection_name="github_data",
         session_id=session_id
     )
 
-    add_loaded_collection(
+    await add_loaded_collection(
         session_id,
-        "github_data"
+        index_result["collection_name"]
     )
 
     return {
@@ -122,11 +144,11 @@ def ingest_github(session_id: str, url: str):
     }
 
 
-def ingest_folder(session_id: str, folder_path: str):
+async def ingest_folder(session_id: str, folder_path: str):
 
     from backend.loaders.folder import load as load_folder
 
-    text = load_folder(folder_path)
+    text = await asyncio.to_thread(load_folder, folder_path)
 
     if not text.strip():
         return {
@@ -134,15 +156,16 @@ def ingest_folder(session_id: str, folder_path: str):
             "message": "Folder contains no readable files."
         }
 
-    index_document(
+    index_result = await asyncio.to_thread(
+        index_document,
         text=text,
         collection_name="folder_data",
         session_id=session_id
     )
 
-    add_loaded_collection(
+    await add_loaded_collection(
         session_id,
-        "folder_data"
+        index_result["collection_name"]
     )
 
     return {
@@ -152,40 +175,53 @@ def ingest_folder(session_id: str, folder_path: str):
     }
 
 
-def ingest_image(
+async def ingest_image(
     session_id: str,
     image_path: str,
     provider: str = "gemini",
-    model: str | None = None
+    model: str | None = None,
+    instruction: str = "Describe this image.",
+    filename: str | None = None,
 ):
 
     from backend.vision.image import load as load_image
 
-    text = load_image(
+    text = await load_image(
         image_path,
         provider=provider,
-        model=model
+        model=model,
+        instruction=instruction,
     )
 
     if not text.strip():
-        return {
-            "status": "error",
-            "message": "Unable to understand image."
-        }
+        raise RuntimeError("Unable to understand image.")
 
-    index_document(
+    index_result = await asyncio.to_thread(
+        index_document,
         text=text,
         collection_name="image_data",
-        session_id=session_id
+        session_id=session_id,
+        filename=filename or image_path.rsplit("/", 1)[-1],
+        file_type=image_path.rsplit(".", 1)[-1].lower(),
     )
 
-    add_loaded_collection(
-        session_id,
-        "image_data"
-    )
+    try:
+        await add_loaded_collection(session_id, index_result["collection_name"])
+    except Exception:
+        from backend.database.vectorDB import delete_indexed_document
+        from backend.core.session import remove_loaded_collection
+        await asyncio.to_thread(
+            delete_indexed_document,
+            index_result["collection_name"],
+            index_result["document_id"],
+            session_id,
+        )
+        await remove_loaded_collection(session_id, index_result["collection_name"])
+        raise
 
     return {
         "status": "success",
         "source": "image",
-        "message": "Image indexed successfully."
+        "message": "Image indexed successfully.",
+        "index": index_result,
     }

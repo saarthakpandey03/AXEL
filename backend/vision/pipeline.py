@@ -1,12 +1,16 @@
+import logging
 import os
 
 from backend.vision.caption import generate_caption
 
+logger = logging.getLogger(__name__)
 
-def process_image(
+
+async def process_image(
     image_path: str,
     provider: str = "gemini",
-    model: str | None = None
+    model: str | None = None,
+    instruction: str = "Describe this image.",
 ):
 
     print("\n========== IMAGE PIPELINE ==========")
@@ -62,45 +66,16 @@ def process_image(
 
 
     try:
-
-        caption = generate_caption(
-
+        caption = await generate_caption(
             image_path=image_path,
-
             provider=provider,
-
-            model=model
-
+            model=model,
+            instruction=instruction,
         )
-
-
-        print(
-
-            "[VISION] Analysis completed"
-
-        )
-
-
-        print(
-
-            f"[VISION] Response length: "
-            f"{len(caption or '')}"
-
-        )
-
-
-    except Exception as e:
-
-        print(
-
-            f"[VISION ERROR] "
-            f"{type(e).__name__}: "
-            f"{str(e)}"
-
-        )
-
-
-        caption = ""
+        print(f"[VISION] Analysis completed | response_characters={len(caption or '')}")
+    except Exception:
+        logger.exception("Image understanding failed")
+        raise
 
 
     # =====================================================

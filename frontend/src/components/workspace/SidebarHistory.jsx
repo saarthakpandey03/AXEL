@@ -6,8 +6,6 @@ import {
     PinOff,
     Pencil,
     Trash2,
-    Check,
-    X,
 } from "lucide-react";
 
 const SidebarHistory = ({
@@ -15,6 +13,8 @@ const SidebarHistory = ({
     recentChats,
     setRecentChats,
     onSelectChat,
+    activeChatId,
+    onDeleteChat,
 }) => {
 
     const [openMenu, setOpenMenu] = useState(null);
@@ -95,13 +95,12 @@ const SidebarHistory = ({
     // Delete
     // =========================
 
-    const handleDelete = (chatId) => {
-
-        setRecentChats((prev) =>
-            prev.filter(
-                (chat) => chat.id !== chatId
-            )
-        );
+    const handleDelete = (chat) => {
+        if (onDeleteChat) {
+            onDeleteChat(chat);
+        } else {
+            setRecentChats((prev) => prev.filter((item) => item.id !== chat.id));
+        }
 
         setOpenMenu(null);
     };
@@ -140,6 +139,9 @@ const SidebarHistory = ({
 
         const isEditing =
             editingChat === chat.id;
+        const isActive = activeChatId && (
+            activeChatId === chat.id || activeChatId === chat.sessionId
+        );
 
         return (
 
@@ -162,30 +164,35 @@ const SidebarHistory = ({
                             ? chat.title
                             : undefined
                     }
-                    className={`
+                    aria-current={isActive ? "page" : undefined}
+                    className={`axel-chat-history-item ${isActive ? "is-active" : ""}
                         flex
                         w-full
                         items-center
                         rounded-xl
                         text-left
-                        text-slate-700
-                        transition
-                        hover:bg-slate-100
-                        hover:text-slate-900
-                        dark:text-slate-300
-                        dark:hover:bg-slate-800
-                        dark:hover:text-white
+                        transition-colors
+                        duration-150
+                        ${
+                            isActive
+                                ? "bg-[#E6F2F0] text-[#0F766E] font-medium dark:bg-[#182C29] dark:text-[#14B8A6]"
+                                : "text-[#44403C] hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#D4CECA] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
+                        }
                         ${
                             collapsed
-                                ? "justify-center p-3"
-                                : "gap-3 px-3 py-3 pr-10"
+                                ? "justify-center p-2.5"
+                                : "gap-2.5 px-3 py-2.5 pr-9"
                         }
                     `}
                 >
 
                     <MessageSquare
-                        size={17}
-                        className="shrink-0 text-slate-500 dark:text-slate-400"
+                        size={16}
+                        className={`axel-chat-history-icon shrink-0 ${
+                            isActive
+                                ? "text-[#0F766E] dark:text-[#14B8A6]"
+                                : "text-[#78716C] dark:text-[#9E9790]"
+                        }`}
                     />
 
 
@@ -221,20 +228,23 @@ const SidebarHistory = ({
                                         min-w-0
                                         flex-1
                                         rounded-md
-                                        bg-slate-100
+                                        border
+                                        border-[#E5E0D8]
+                                        bg-[#FAF9F6]
                                         px-2
-                                        py-1
-                                        text-sm
-                                        text-slate-900
+                                        py-0.5
+                                        text-xs
+                                        text-[#1C1917]
                                         outline-none
-                                        dark:bg-[#333]
-                                        dark:text-white
+                                        dark:border-[#36322E]
+                                        dark:bg-[#181716]
+                                        dark:text-[#F5F3EF]
                                     "
                                 />
 
                             ) : (
 
-                                <span className="truncate text-sm">
+                                <span className="truncate text-xs sm:text-sm">
                                     {chat.title}
                                 </span>
 
@@ -264,25 +274,26 @@ const SidebarHistory = ({
                             );
 
                         }}
+                        aria-label="Chat options"
                         className="
                             absolute
-                            right-2
+                            right-1.5
                             top-1/2
                             -translate-y-1/2
                             rounded-lg
                             p-1.5
-                            text-slate-400
+                            text-[#78716C]
                             opacity-0
-                            transition
+                            transition-all
                             group-hover:opacity-100
-                            hover:bg-slate-200
-                            hover:text-slate-900
-                            dark:text-slate-500
-                            dark:hover:bg-slate-700
-                            dark:hover:text-white
+                            hover:bg-[#EAE6DF]
+                            hover:text-[#1C1917]
+                            dark:text-[#9E9790]
+                            dark:hover:bg-[#2B2825]
+                            dark:hover:text-[#F5F3EF]
                         "
                     >
-                        <MoreHorizontal size={18} />
+                        <MoreHorizontal size={16} />
                     </button>
 
                 )}
@@ -296,18 +307,17 @@ const SidebarHistory = ({
                         className="
                             absolute
                             right-2
-                            top-12
+                            top-10
                             z-50
-                            w-40
+                            w-38
                             rounded-xl
                             border
-                            border-slate-200
+                            border-[#E5E0D8]
                             bg-white
-                            p-1.5
-                            shadow-xl
-                            dark:border-slate-700
-                            dark:bg-[#242424]
-                            dark:shadow-2xl
+                            p-1
+                            shadow-lg
+                            dark:border-[#36322E]
+                            dark:bg-[#242220]
                         "
                         onClick={(e) =>
                             e.stopPropagation()
@@ -325,29 +335,31 @@ const SidebarHistory = ({
                                 flex
                                 w-full
                                 items-center
-                                gap-3
+                                gap-2.5
                                 rounded-lg
-                                px-3
-                                py-2.5
-                                text-sm
-                                text-slate-700
-                                hover:bg-slate-100
-                                hover:text-slate-900
-                                dark:text-slate-300
-                                dark:hover:bg-slate-700
-                                dark:hover:text-white
+                                px-2.5
+                                py-2
+                                text-xs
+                                font-medium
+                                text-[#1C1917]
+                                transition-colors
+                                hover:bg-[#F3F1EC]
+                                dark:text-[#F5F3EF]
+                                dark:hover:bg-[#2B2825]
                             "
                         >
 
                             {chat.pinned
-                                ? <PinOff size={16} />
-                                : <Pin size={16} />
+                                ? <PinOff size={14} className="text-[#78716C] dark:text-[#9E9790]" />
+                                : <Pin size={14} className="text-[#78716C] dark:text-[#9E9790]" />
                             }
 
-                            {chat.pinned
-                                ? "Unpin Chat"
-                                : "Pin Chat"
-                            }
+                            <span>
+                                {chat.pinned
+                                    ? "Unpin Chat"
+                                    : "Pin Chat"
+                                }
+                            </span>
 
                         </button>
 
@@ -363,23 +375,23 @@ const SidebarHistory = ({
                                 flex
                                 w-full
                                 items-center
-                                gap-3
+                                gap-2.5
                                 rounded-lg
-                                px-3
-                                py-2.5
-                                text-sm
-                                text-slate-700
-                                hover:bg-slate-100
-                                hover:text-slate-900
-                                dark:text-slate-300
-                                dark:hover:bg-slate-700
-                                dark:hover:text-white
+                                px-2.5
+                                py-2
+                                text-xs
+                                font-medium
+                                text-[#1C1917]
+                                transition-colors
+                                hover:bg-[#F3F1EC]
+                                dark:text-[#F5F3EF]
+                                dark:hover:bg-[#2B2825]
                             "
                         >
 
-                            <Pencil size={16} />
+                            <Pencil size={14} className="text-[#78716C] dark:text-[#9E9790]" />
 
-                            Rename
+                            <span>Rename</span>
 
                         </button>
 
@@ -388,28 +400,27 @@ const SidebarHistory = ({
 
                         <button
                             type="button"
-                            onClick={() =>
-                                handleDelete(chat.id)
-                            }
+                            onClick={() => handleDelete(chat)}
                             className="
                                 flex
                                 w-full
                                 items-center
-                                gap-3
+                                gap-2.5
                                 rounded-lg
-                                px-3
-                                py-2.5
-                                text-sm
-                                text-red-500
-                                hover:bg-red-50
+                                px-2.5
+                                py-2
+                                text-xs
+                                font-medium
+                                text-red-600
+                                transition-colors
+                                hover:bg-red-500/10
                                 dark:text-red-400
-                                dark:hover:bg-red-500/10
                             "
                         >
 
-                            <Trash2 size={16} />
+                            <Trash2 size={14} />
 
-                            Delete
+                            <span>Delete</span>
 
                         </button>
 
@@ -429,7 +440,7 @@ const SidebarHistory = ({
             className="
                 flex-1
                 overflow-y-auto
-                p-3
+                p-2.5
             "
             onClick={() => setOpenMenu(null)}
         >
@@ -442,13 +453,13 @@ const SidebarHistory = ({
 
                     {pinnedChats.length > 0 && (
 
-                        <div className="mb-5">
+                        <div className="mb-4">
 
-                            <p className="mb-3 px-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                            <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#9E9790]">
                                 Pinned
                             </p>
 
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
                                 {pinnedChats.map(renderChat)}
                             </div>
 
@@ -459,7 +470,7 @@ const SidebarHistory = ({
 
                     {/* Recent */}
 
-                    <p className="mb-3 px-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                    <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#9E9790]">
                         Recent
                     </p>
 
@@ -468,14 +479,14 @@ const SidebarHistory = ({
             )}
 
 
-            <div className="space-y-1">
+            <div className="space-y-0.5">
 
                 {normalChats.length === 0 &&
                 pinnedChats.length === 0 ? (
 
                     !collapsed && (
 
-                        <p className="px-2 py-4 text-sm text-slate-500">
+                        <p className="px-2 py-3 text-xs text-[#78716C] dark:text-[#9E9790]">
                             No conversations yet
                         </p>
 

@@ -15,3 +15,4 @@ class MessageRequest(BaseModel):
     message: str
     provider: str = "gemini"
     model: str | None = None
+    voice_mode: bool = False

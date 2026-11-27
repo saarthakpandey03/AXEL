@@ -9,9 +9,13 @@ import {
   X,
   ChevronDown,
   Sparkles,
+  AudioLines,
+  VolumeX,
+  Square,
+  X as CloseIcon,
 } from "lucide-react";
 
-import { sendMessage } from "../../services/chatApi";
+import { getSessionId, sendMessage } from "../../services/chatApi";
 import api from "../../services/api";
 import { generateImage } from "../../services/imageApi";
 import { useSettings } from "../../context/SettingsContext";
@@ -23,7 +27,7 @@ const ChatInput = ({
   setIsTyping,
   recentChats,
   setRecentChats,
-  typingAnimation,
+  setActiveChatId,
 }) => {
   // =====================================================
   // MESSAGE STATE
@@ -34,6 +38,24 @@ const ChatInput = ({
 } = useSettings();
 
   const [message, setMessage] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("idle");
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const voiceModeRef = useRef(false);
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const audioContextRef = useRef(null);
+  const silenceTimerRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const draftBeforeSpeechRef = useRef("");
+  const voiceDraftRef = useRef(false);
+
+  const markActiveChat = (sessionId) => {
+    if (!sessionId) return;
+    localStorage.setItem("active_chat_id", sessionId);
+    setActiveChatId?.(sessionId);
+  };
 
   const [showUploadMenu, setShowUploadMenu] = useState(false);
 
@@ -94,6 +116,94 @@ const ChatInput = ({
 
   const sendingRef = useRef(false);
 
+  useEffect(() => () => {
+    clearTimeout(silenceTimerRef.current);
+    window.speechSynthesis?.cancel();
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    audioContextRef.current?.close();
+  }, []);
+
+  const stopVoiceRecording = () => {
+    clearTimeout(silenceTimerRef.current);
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+  };
+
+  const toggleSpeechRecognition = async () => {
+    if (mediaRecorderRef.current?.state === "recording") {
+      stopVoiceRecording();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      notify("Voice input unavailable", "This browser does not support audio recording.");
+      return;
+    }
+    draftBeforeSpeechRef.current = message.trimEnd();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      const audioContext = new AudioContext();
+      audioContextRef.current = audioContext;
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      audioContext.createMediaStreamSource(stream).connect(analyser);
+      const levels = new Uint8Array(analyser.fftSize);
+      let lastVoiceAt = Date.now();
+      const monitorSilence = () => {
+        if (recorder.state !== "recording") return;
+        analyser.getByteTimeDomainData(levels);
+        let sum = 0;
+        for (const sample of levels) { const centered = (sample - 128) / 128; sum += centered * centered; }
+        const rms = Math.sqrt(sum / levels.length);
+        if (rms > 0.025) lastVoiceAt = Date.now();
+        if (Date.now() - lastVoiceAt >= 3500) { stopVoiceRecording(); return; }
+        silenceTimerRef.current = setTimeout(monitorSilence, 200);
+      };
+      recorder.ondataavailable = (event) => { if (event.data.size) audioChunksRef.current.push(event.data); };
+      recorder.onstop = async () => {
+        setIsListening(false);
+        stream.getTracks().forEach((track) => track.stop());
+        try { await audioContext.close(); } catch { /* already closed */ }
+        mediaStreamRef.current = null;
+        audioContextRef.current = null;
+        mediaRecorderRef.current = null;
+        if (!audioChunksRef.current.length) return;
+        try {
+          const audio = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+          const form = new FormData();
+          form.append("file", audio, "voice.webm");
+          const { data } = await api.post("/transcribe", form, { timeout: 120000 });
+          const transcript = (data.text || "").trim();
+          if (transcript) {
+            setMessage([draftBeforeSpeechRef.current, transcript].filter(Boolean).join(draftBeforeSpeechRef.current ? " " : ""));
+            voiceDraftRef.current = true;
+            if (voiceModeRef.current) {
+              setVoiceStatus("thinking");
+              const spokenDraft = [draftBeforeSpeechRef.current, transcript].filter(Boolean).join(draftBeforeSpeechRef.current ? " " : "");
+              setMessage(spokenDraft);
+              await handleSend(spokenDraft);
+            }
+          }
+          else notify("Voice input", "No speech was detected. Try recording again.");
+        } catch (error) {
+          notify("Transcription failed", error.response?.data?.detail || "Could not transcribe this recording. Please try again.");
+        }
+      };
+      recorder.start(250);
+      setIsListening(true);
+      silenceTimerRef.current = setTimeout(monitorSilence, 200);
+    } catch (error) {
+      setIsListening(false);
+      setVoiceStatus("error");
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      notify("Microphone unavailable", error.name === "NotAllowedError" ? "Microphone permission was denied. Allow microphone access in your browser settings." : "Could not access the microphone. Check browser permissions and try again.");
+    }
+  };
+
   // =====================================================
   // SAVE SELECTED MODEL
   // =====================================================
@@ -123,7 +233,6 @@ const ChatInput = ({
 
     setPreviewUrl(url);
 
-    // Preview URL cleanup
     return () => {
       URL.revokeObjectURL(url);
     };
@@ -134,7 +243,6 @@ const ChatInput = ({
   // =====================================================
 
   const handleProviderChange = (provider) => {
-    
     const firstModel = models[provider]?.[0];
     setSelectedProvider(provider);
 
@@ -150,7 +258,6 @@ const ChatInput = ({
   const handleFileUpload = (file) => {
     if (!file) return;
 
-    // Selection only. The backend is NOT called here.
     setSelectedFile(file);
     setUploading(false);
     setShowUploadMenu(false);
@@ -178,7 +285,7 @@ const ChatInput = ({
     }
 
     if (type === "files") {
-      fileInputRef.current.accept = ".pdf,.docx,.pptx,.xlsx,.xls,.csv,.txt,.md";
+      fileInputRef.current.accept = ".pdf,.docx,.pptx,.xlsx,.xls,.csv,.json,.txt,.md,.rtf,.py,.js,.jsx,.ts,.tsx,.html,.css,.java,.c,.h,.cpp,.cc,.sql,.xml,.yaml,.yml,.log";
     } else {
       fileInputRef.current.accept =
         "image/png,image/jpeg,image/jpg,image/webp,image/gif";
@@ -202,7 +309,6 @@ const ChatInput = ({
 
         setRecentChats((prev) => {
 
-            // Fix old chats which were saved without an id
             const normalizedChats = prev.map((chat) => ({
                 ...chat,
                 id:
@@ -302,6 +408,7 @@ const ChatInput = ({
         const userMessage = {
             id: crypto.randomUUID(),
             role: "user",
+            createdAt: Date.now(),
             content: prompt,
         };
 
@@ -313,6 +420,9 @@ const ChatInput = ({
         setMessage("");
 
         try {
+            const sessionId = getSessionId() || "";
+            markActiveChat(sessionId);
+
             const data = await generateImage({
                 prompt,
                 aspectRatio: imageAspectRatio,
@@ -329,6 +439,7 @@ const ChatInput = ({
             const aiMessage = {
                 id: crypto.randomUUID(),
                 role: "assistant",
+                createdAt: Date.now(),
                 type: "image",
                 content: prompt,
                 imageUrl: data.image_url,
@@ -338,13 +449,6 @@ const ChatInput = ({
                 ...prev,
                 aiMessage,
             ]);
-
-            // Save to recent chat if your
-            // existing updateRecentChat exists.
-            const sessionId =
-                localStorage.getItem(
-                    "session_id"
-                ) || "";
 
             if (typeof updateRecentChat === "function") {
                 updateRecentChat(
@@ -367,6 +471,7 @@ const ChatInput = ({
                 {
                     id: crypto.randomUUID(),
                     role: "assistant",
+                    createdAt: Date.now(),
                     content:
                         "Sorry, I couldn't generate the image. Please try again.",
                 },
@@ -383,56 +488,58 @@ const ChatInput = ({
   // SEND MESSAGE
   // =====================================================
 
-  const handleSend = async () => {
+  const handleSend = async (voiceText = null) => {
 
-    const text = message.trim();
+    const text = (voiceText ?? message).trim();
     const fileToSend = selectedFile;
-
-    // =================================================
-    // IMAGE GENERATION
-    // =================================================
 
     if (imageMode) {
       await handleGenerateImage();
       return;
     }
 
-    // =================================================
-    // EMPTY MESSAGE
-    // =================================================
-
     if (!text && !fileToSend) {
       return;
     }
 
-    // Prevent duplicate requests
     if (sendingRef.current || isTyping) {
       return;
     }
 
     sendingRef.current = true;
 
-    // =================================================
-    // TYPING ANIMATION
-    // Only show when setting is enabled
-    // =================================================
-
-    setIsTyping(typingAnimation);
+    setIsTyping(true);
 
     let userMessageAdded = false;
     let userMessage = null;
 
     try {
 
-      // =================================================
-      // SESSION
-      // =================================================
-
-      let sessionId =
-        localStorage.getItem("session_id") || "";
+      let sessionId = getSessionId() || "";
+      markActiveChat(sessionId);
 
       let attachment = null;
+      let uploadData = null;
 
+      if (fileToSend) {
+        attachment = {
+          name: fileToSend.name,
+          type: fileToSend.type || "application/octet-stream",
+          isImage: fileToSend.type?.startsWith("image/") || false,
+          isPdf: fileToSend.name.toLowerCase().endsWith(".pdf"),
+          url: previewUrl || undefined,
+        };
+      }
+
+      userMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        createdAt: Date.now(),
+        content: text,
+        attachment,
+      };
+      setMessages((prev) => [...prev, userMessage]);
+      userMessageAdded = true;
 
       // =================================================
       // UPLOAD FILE
@@ -450,6 +557,8 @@ const ChatInput = ({
           fileToSend.name
         );
 
+        formData.append("message", text);
+
         formData.append(
           "provider",
           selectedProvider
@@ -466,191 +575,80 @@ const ChatInput = ({
           formData,
           {
             headers: {
-              "Content-Type": "multipart/form-data",
               "X-Session-Id": sessionId,
             },
           }
         );
 
+        uploadData = uploadResponse.data;
 
-        const uploadData =
-          uploadResponse.data;
-
-        console.log(
-          "UPLOAD RESPONSE:",
-          uploadData
-        );
-
-
-        // Backend generated session
         if (uploadData.session_id) {
-
-          sessionId =
-            uploadData.session_id;
-
-          localStorage.setItem(
-            "session_id",
-            sessionId
-          );
+          sessionId = uploadData.session_id;
+          localStorage.setItem("session_id", sessionId);
+          markActiveChat(sessionId);
         }
 
-
-        if (
-          uploadData.status !== "success"
-        ) {
-
+        if (uploadData.status !== "success") {
           throw new Error(
             uploadData.message ||
+            uploadData.detail ||
             "File upload failed."
           );
         }
 
-
-        const isImage =
-          fileToSend.type?.startsWith(
-            "image/"
-          ) || false;
-
-
-        const isPdf =
-          fileToSend.type ===
-            "application/pdf" ||
-          fileToSend.name
-            .toLowerCase()
-            .endsWith(".pdf");
-
-
+        const savedAttachment = uploadData.attachment || {};
         attachment = {
-
-          name: fileToSend.name,
-
-          type:
-            fileToSend.type ||
-            "application/octet-stream",
-
-          isImage,
-
-          isPdf,
-
-          url:
-            URL.createObjectURL(
-              fileToSend
-            ),
+          ...savedAttachment,
+          name: savedAttachment.name || fileToSend.name,
+          type: savedAttachment.type || fileToSend.type || "application/octet-stream",
+          isImage: savedAttachment.isImage ?? fileToSend.type?.startsWith("image/"),
+          isPdf: savedAttachment.isPdf ?? fileToSend.name.toLowerCase().endsWith(".pdf"),
+          url: savedAttachment.url
+            ? new URL(savedAttachment.url, api.defaults.baseURL).toString()
+            : undefined,
         };
 
+        userMessage = { ...userMessage, attachment };
+        setMessages((prev) => prev.map((item) =>
+          item.id === userMessage.id ? userMessage : item
+        ));
 
         setUploading(false);
       }
 
-
-      // =================================================
-      // USER MESSAGE
-      // =================================================
-
-      userMessage = {
-
-        id: crypto.randomUUID(),
-
-        role: "user",
-
-        content: text,
-
-        attachment,
-      };
-
-
-      setMessages((prev) => [
-        ...prev,
-        userMessage,
-      ]);
-
-
-      userMessageAdded = true;
-
-
-      // =================================================
-      // CLEAR COMPOSER
-      // =================================================
+      const data = fileToSend
+        ? uploadData
+        : await sendMessage(
+            text,
+            selectedProvider,
+            selectedModel,
+            voiceDraftRef.current
+          );
+      voiceDraftRef.current = false;
 
       setMessage("");
-
       setSelectedFile(null);
-
       setPreviewUrl(null);
-
       setShowUploadMenu(false);
 
-
-      // =================================================
-      // FILE ONLY
-      // =================================================
-
-      if (!text) {
-
-        updateRecentChat(
-          sessionId,
-          userMessage
-        );
-
-        return;
-      }
-
-
-      // =================================================
-      // NORMAL CHAT / FILE + QUESTION
-      // =================================================
-      console.log("========== FRONTEND DEBUG ==========");
-      console.log("Provider:", selectedProvider);
-      console.log("Model:", selectedModel);
-      console.log("====================================");
-      const data = await sendMessage(
-        text,
-        selectedProvider,
-        selectedModel
-      );
-
-
-      // =================================================
-      // UPDATE SESSION
-      // =================================================
-
       if (data?.session_id) {
-
-        sessionId =
-          data.session_id;
-
-        localStorage.setItem(
-          "session_id",
-          sessionId
-        );
+        sessionId = data.session_id;
+        localStorage.setItem("session_id", sessionId);
       }
-
-
-      // =================================================
-      // AI MESSAGE
-      // =================================================
 
       const aiMessage = {
-
         id: crypto.randomUUID(),
-
         role: "assistant",
-
+        createdAt: Date.now(),
         content:
           data?.answer ||
           "Sorry, I couldn't generate a response.",
       };
 
-
       setMessages((prev) => [
         ...prev,
         aiMessage,
       ]);
-
-
-      // =================================================
-      // RECENT CHAT
-      // =================================================
 
       updateRecentChat(
         sessionId,
@@ -658,16 +656,39 @@ const ChatInput = ({
         aiMessage
       );
 
-
-      // =================================================
-      // NOTIFICATION
-      // =================================================
-
       notify(
         "AXEL",
         "Your response is ready."
       );
 
+      if (voiceModeRef.current && !voiceMuted && aiMessage.content && "speechSynthesis" in window) {
+        setVoiceStatus("speaking");
+        const spokenText = aiMessage.content
+          .replace(/```[\s\S]*?```/g, "Code omitted from speech.")
+          .replace(/`([^`]+)`/g, "$1")
+          .replace(/https?:\/\/\S+/g, "link")
+          .replace(/[#*_>|~]/g, " ")
+          .replace(/\s+/g, " ").trim();
+        const utterance = new SpeechSynthesisUtterance(spokenText);
+        const voices = window.speechSynthesis.getVoices();
+        const hindi = /[\u0900-\u097f]/.test(spokenText);
+        utterance.lang = hindi ? "hi-IN" : "en-US";
+        utterance.voice = voices.find((voice) => voice.lang.toLowerCase().startsWith(hindi ? "hi" : "en")) || null;
+        utterance.rate = 1;
+        utterance.onend = () => {
+          if (voiceModeRef.current && !voiceMuted) {
+            setVoiceStatus("listening");
+            toggleSpeechRecognition();
+          }
+        };
+        utterance.onerror = () => {
+          if (voiceModeRef.current) setVoiceStatus("error");
+        };
+        window.speechSynthesis.speak(utterance);
+      } else if (voiceModeRef.current) {
+        setVoiceStatus("listening");
+        if (!voiceMuted) toggleSpeechRecognition();
+      }
 
     } catch (error) {
 
@@ -678,62 +699,61 @@ const ChatInput = ({
         error
       );
 
-
-      // =================================================
-      // ERROR MESSAGE
-      // =================================================
-
       if (userMessageAdded) {
-
         const errorMessage = {
-
           id: crypto.randomUUID(),
-
           role: "assistant",
-
+          createdAt: Date.now(),
           content:
+            error.response?.data?.detail ||
+            error.response?.data?.message ||
+            error.message ||
             "Sorry, something went wrong. Please try again.",
         };
 
-
         setMessages((prev) => [
-          ...prev,
+          ...prev.filter((item) => item.id !== userMessage?.id),
           errorMessage,
         ]);
-
-
-        const sessionId =
-          localStorage.getItem(
-            "session_id"
-          ) || "";
-
-
-        if (userMessage) {
-
-          updateRecentChat(
-            sessionId,
-            userMessage,
-            errorMessage
-          );
-        }
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            createdAt: Date.now(),
+            content:
+              error.response?.data?.detail ||
+              error.response?.data?.message ||
+              error.message ||
+              "Unable to process this file. Please try again.",
+          },
+        ]);
       }
 
-
     } finally {
-
       setUploading(false);
-
       setIsTyping(false);
-
       sendingRef.current = false;
     }
   };
 
+  const toggleVoiceMode = async () => {
+    if (voiceModeRef.current) {
+      voiceModeRef.current = false;
+      setVoiceMode(false);
+      setVoiceStatus("idle");
+      window.speechSynthesis?.cancel();
+      stopVoiceRecording();
+      return;
+    }
+    voiceModeRef.current = true;
+    setVoiceMode(true);
+    setVoiceMuted(false);
+    setVoiceStatus("listening");
+    await toggleSpeechRecognition();
+  };
 
-
-  // =====================================================
-  // ENTER KEY
-  // =====================================================
 
   const handleKeyDown = (e) => {
       if (
@@ -754,246 +774,25 @@ const ChatInput = ({
       }
   };
 
-  // =====================================================
-  // SEND BUTTON
-  // =====================================================
-
   const canSend =
     Boolean(message.trim() || selectedFile) &&
     !uploading &&
     !isTyping &&
     !sendingRef.current;
 
-  // =====================================================
-  // RENDER
-  // =====================================================
-
   return (
     <>
-  <style>{`
-      /* =========================================
-        AXEL INPUT SHELL
-      ========================================= */
-
-      .axel-input-shell {
-          background: #ffffff;
-      }
-
-      html.dark .axel-input-shell {
-          background: #171717;
-      }
-
-
-      /* =========================================
-        INPUT CONTAINER
-      ========================================= */
-
-      .axel-input-container {
-          background: #f8fafc;
-          border-color: #e2e8f0;
-      }
-
-      html.dark .axel-input-container {
-          background: #2b2b2b;
-          border-color: #334155;
-      }
-
-
-      /* =========================================
-        ATTACHMENT PREVIEW
-      ========================================= */
-
-      .axel-attachment-preview {
-          background: #f1f5f9;
-          border-color: #cbd5e1;
-      }
-
-      html.dark .axel-attachment-preview {
-          background: #333333;
-          border-color: #475569;
-      }
-
-
-      /* =========================================
-        FILE ICON
-      ========================================= */
-
-      .axel-file-icon {
-          background: #e2e8f0;
-          color: #475569;
-      }
-
-      html.dark .axel-file-icon {
-          background: #475569;
-          color: #e2e8f0;
-      }
-
-
-      /* =========================================
-        REMOVE BUTTON
-      ========================================= */
-
-      .axel-remove-button {
-          color: #64748b;
-      }
-
-      .axel-remove-button:hover {
-          background: #e2e8f0;
-          color: #0f172a;
-      }
-
-      html.dark .axel-remove-button {
-          color: #94a3b8;
-      }
-
-      html.dark .axel-remove-button:hover {
-          background: #475569;
-          color: #ffffff;
-      }
-
-
-      /* =========================================
-        CONTROL BUTTON
-      ========================================= */
-
-      .axel-control-button {
-          color: #64748b;
-      }
-
-      .axel-control-button:hover {
-          background: #e2e8f0;
-          color: #0f172a;
-      }
-
-      html.dark .axel-control-button {
-          color: #94a3b8;
-      }
-
-      html.dark .axel-control-button:hover {
-          background: #475569;
-          color: #ffffff;
-      }
-
-
-      /* =========================================
-        UPLOAD MENU
-      ========================================= */
-
-      .axel-upload-menu {
-          background: #ffffff;
-          border-color: #e2e8f0;
-          box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
-      }
-
-      html.dark .axel-upload-menu {
-          background: #242424;
-          border-color: #475569;
-          box-shadow: none;
-      }
-
-
-      /* =========================================
-        UPLOAD ITEM
-      ========================================= */
-
-      .axel-upload-item {
-          color: #334155;
-      }
-
-      .axel-upload-item:hover {
-          background: #f1f5f9;
-      }
-
-      html.dark .axel-upload-item {
-          color: #e2e8f0;
-      }
-
-      html.dark .axel-upload-item:hover {
-          background: #333333;
-      }
-
-
-      /* =========================================
-        MODEL PROVIDER
-      ========================================= */
-
-      .axel-model-provider {
-          background: #f8fafc;
-          border-color: #cbd5e1;
-          color: #334155;
-          box-shadow: none;
-      }
-
-      html.dark .axel-model-provider {
-          background: #333333;
-          border-color: #475569;
-          color: #e2e8f0;
-          box-shadow: none;
-      }
-
-
-      /* =========================================
-        MODEL SELECT
-      ========================================= */
-
-      .axel-model-select {
-          color: #334155;
-          background: transparent;
-      }
-
-      html.dark .axel-model-select {
-          color: #e2e8f0;
-          background: transparent;
-      }
-
-
-      /* =========================================
-        MODEL NAME
-      ========================================= */
-
-      .axel-model-name {
-          background: #f8fafc;
-          border-color: #cbd5e1;
-          color: #334155;
-          box-shadow: none;
-      }
-
-      html.dark .axel-model-name {
-          background: #333333;
-          border-color: #475569;
-          color: #e2e8f0;
-          box-shadow: none;
-      }
-
-
-      /* =========================================
-        MODEL OPTIONS
-      ========================================= */
-
-      .axel-model-option,
-      .axel-model-select option {
-          background: #ffffff;
-          color: #334155;
-      }
-
-      html.dark .axel-model-option,
-      html.dark .axel-model-select option {
-          background: #242424;
-          color: #e2e8f0;
-      }
-  `}</style>
-
-      <div className="axel-input-shell w-full px-3 pb-3 pt-2 sm:px-6 sm:pb-5">
+      <div className="axel-input-shell w-full bg-[#FAF9F6] px-3 pb-3 pt-2 transition-colors duration-200 dark:bg-[#181716] sm:px-6 sm:pb-5">
         <div className="mx-auto w-full max-w-3xl">
           {/* =================================================
-                        INPUT CONTAINER
-                    ================================================= */}
+              INPUT CONTAINER
+          ================================================= */}
 
-          <div className="axel-input-container rounded-[28px] border shadow-2xl transition-colors duration-300 focus-within:border-blue-500">
+          <div className="axel-input-container rounded-[22px] border border-[#DCD6CC] bg-[#F3F1EC] shadow-sm transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/15 dark:border-[#423D38] dark:bg-[#23211F] dark:focus-within:border-[#14B8A6] dark:focus-within:ring-[#14B8A6]/20">
 
             {/* =================================================
-                    IMAGE GENERATOR MODE
-                ================================================= */}
+                IMAGE GENERATOR MODE
+            ================================================= */}
 
             {imageMode && (
 
@@ -1004,28 +803,31 @@ const ChatInput = ({
                             flex
                             items-center
                             justify-between
-                            rounded-2xl
+                            rounded-xl
                             border
-                            border-purple-900/60
-                            bg-purple-950/30
-                            px-4
-                            py-3
+                            border-[#0F766E]/20
+                            bg-[#E6F2F0]
+                            px-3.5
+                            py-2.5
+                            dark:border-[#14B8A6]/30
+                            dark:bg-[#182C29]
                         "
                     >
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5">
 
                             <div
                                 className="
                                     flex
-                                    h-9
-                                    w-9
+                                    h-8
+                                    w-8
                                     shrink-0
                                     items-center
                                     justify-center
-                                    rounded-xl
-                                    bg-purple-900/50
-                                    text-lg
+                                    rounded-lg
+                                    bg-[#0F766E]/10
+                                    text-base
+                                    dark:bg-[#14B8A6]/15
                                 "
                             >
                                 🎨
@@ -1036,18 +838,20 @@ const ChatInput = ({
 
                                 <p
                                     className="
-                                        text-sm
+                                        text-xs
                                         font-semibold
-                                        text-purple-200
+                                        text-[#0F766E]
+                                        dark:text-[#14B8A6]
                                     "
                                 >
-                                    Image Generator
+                                    Image Generator Mode
                                 </p>
 
                                 <p
                                     className="
-                                        text-xs
-                                        text-purple-400
+                                        text-[11px]
+                                        text-[#78716C]
+                                        dark:text-[#9E9790]
                                     "
                                 >
                                     Describe the image you want to create
@@ -1068,14 +872,17 @@ const ChatInput = ({
                             className="
                                 rounded-lg
                                 p-1.5
-                                text-purple-500
-                                transition
-                                hover:bg-purple-900/50
-                                hover:text-purple-300
+                                text-[#78716C]
+                                transition-colors
+                                hover:bg-[#EAE6DF]
+                                hover:text-[#1C1917]
+                                dark:text-[#9E9790]
+                                dark:hover:bg-[#2B2825]
+                                dark:hover:text-[#F5F3EF]
                             "
                             title="Exit image generator"
                         >
-                            <X size={17} />
+                            <X size={16} />
                         </button>
 
                     </div>
@@ -1083,61 +890,63 @@ const ChatInput = ({
                 </div>
 
             )}
+
             {/* =================================================
-                            ATTACHMENT PREVIEW
-                        ================================================= */}
+                ATTACHMENT PREVIEW
+            ================================================= */}
+
+            {voiceMode && (
+              <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl border border-[#E5E0D8] bg-[#F3F1EC] px-3 py-2.5 text-[#1C1917] dark:border-[#36322E] dark:bg-[#242220] dark:text-[#F5F3EF]">
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E6F2F0] text-[#0F766E] dark:bg-[#182C29] dark:text-[#5BB6AA] ${voiceStatus === "listening" || voiceStatus === "speaking" ? "animate-pulse" : ""}`}><AudioLines size={18} /></div>
+                <div className="min-w-0 flex-1"><p className="text-xs font-semibold">{voiceStatus === "thinking" ? "AXEL is thinking…" : voiceStatus === "speaking" ? "AXEL is speaking…" : voiceStatus === "error" ? "Voice mode needs attention" : isListening ? "Listening…" : "Voice mode paused"}</p><p className="truncate text-[11px] text-[#78716C] dark:text-[#9E9790]">{message || "Ask naturally; AXEL will respond aloud."}</p></div>
+                <button type="button" aria-label={voiceMuted ? "Resume voice" : "Mute voice"} title={voiceMuted ? "Resume voice" : "Mute voice"} onClick={() => { setVoiceMuted((muted) => !muted); if (!voiceMuted) { stopVoiceRecording(); window.speechSynthesis?.cancel(); } else if (voiceModeRef.current) toggleSpeechRecognition(); }} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]">{voiceMuted ? <Mic size={17} /> : <VolumeX size={17} />}</button>
+                <button type="button" aria-label="Stop speaking" title="Stop speaking" onClick={() => window.speechSynthesis?.cancel()} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]"><Square size={15} /></button>
+                <button type="button" aria-label="Exit voice mode" title="Exit voice mode" onClick={toggleVoiceMode} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]"><CloseIcon size={17} /></button>
+              </div>
+            )}
 
             {selectedFile && (
               <div className="px-4 pt-3">
-                <div className="axel-attachment-preview flex items-center gap-3 rounded-2xl border p-3">
-                  {/* Preview */}
-
+                <div className="axel-attachment-preview flex items-center gap-3 rounded-xl border border-[#E5E0D8] bg-[#EAE6DF] p-2.5 dark:border-[#36322E] dark:bg-[#2B2825]">
                   {selectedFile.type.startsWith("image/") && previewUrl ? (
                     <img
                       src={previewUrl}
                       alt={selectedFile.name}
-                      className="h-12 w-12 rounded-xl object-cover"
+                      className="h-10 w-10 rounded-lg object-cover"
                     />
                   ) : (
-                    <div className="axel-file-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
+                    <div className="axel-file-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#FAF9F6] text-[#0F766E] dark:bg-[#181716] dark:text-[#14B8A6]">
                       <FileText
-                        size={22}
-                        className="text-slate-300"
+                        size={18}
                       />
                     </div>
                   )}
 
-                  {/* Info */}
-
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-black dark:text-white ">
+                    <p className="truncate text-xs font-semibold text-[#1C1917] dark:text-[#F5F3EF]">
                       {selectedFile.name}
                     </p>
 
-                    <p className="text-xs text-slate-400">
+                    <p className="text-[11px] text-[#78716C] dark:text-[#9E9790]">
                       {uploading
                         ? "Uploading & processing..."
-                        : "Ready to send"}
+                        : (selectedFile.type || selectedFile.name.split(".").pop()?.toUpperCase() || "File")}
                     </p>
                   </div>
 
-                  {/* Loader */}
-
                   {uploading && (
-                    <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-slate-500 border-t-white" />
+                    <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#78716C] border-t-[#0F766E] dark:border-[#9E9790] dark:border-t-[#14B8A6]" />
                   )}
-
-                  {/* Ready */}
-
-                  {/* Remove */}
 
                   {!uploading && (
                     <button
                       type="button"
                       onClick={removeFile}
-                      className="axel-remove-button rounded-lg p-1.5"
+                      className="axel-remove-button rounded-lg p-1 text-[#78716C] hover:bg-[#FAF9F6] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#181716] dark:hover:text-[#F5F3EF]"
+                      title="Remove attachment"
+                      aria-label="Remove attachment"
                     >
-                      <X size={16} />
+                      <X size={15} />
                     </button>
                   )}
                 </div>
@@ -1145,8 +954,8 @@ const ChatInput = ({
             )}
 
             {/* =================================================
-                            TEXTAREA
-                        ================================================= */}
+                TEXTAREA
+            ================================================= */}
 
             <textarea
               rows={1}
@@ -1154,19 +963,17 @@ const ChatInput = ({
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Message AXEL..."
-              className="min-h-[48px] max-h-32 w-full resize-none bg-transparent px-5 py-3 text-[16px] text-white outline-none placeholder:text-slate-400"
+              className="min-h-[46px] max-h-32 w-full resize-none bg-transparent px-4.5 py-3 text-[15px] leading-relaxed text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
             />
 
             {/* =================================================
-                            CONTROLS
-                        ================================================= */}
+                CONTROLS
+            ================================================= */}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
-              {/* =================================================
-                                LEFT CONTROLS
-                            ================================================= */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pb-2.5">
+              {/* LEFT CONTROLS */}
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {/* PLUS */}
 
                 <div className="relative">
@@ -1174,156 +981,128 @@ const ChatInput = ({
                     type="button"
                     onClick={() => setShowUploadMenu((prev) => !prev)}
                     disabled={uploading || isTyping}
-                    className="axel-control-button rounded-xl p-2.5 transition disabled:cursor-not-allowed disabled:opacity-50"
+                    aria-label="Attach file or action"
+                    className="axel-control-button rounded-xl p-2 text-[#78716C] transition hover:bg-[#EAE6DF] hover:text-[#1C1917] disabled:cursor-not-allowed disabled:opacity-40 dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
                   >
-                    <Plus size={20} />
+                    <Plus size={19} />
                   </button>
 
                   {/* UPLOAD MENU */}
-               
-                    {showUploadMenu && (
-                        <div className="axel-upload-menu absolute bottom-14 left-0 z-50 w-56 rounded-2xl border p-2 shadow-2xl">
+                  {showUploadMenu && (
+                    <div className="axel-upload-menu absolute bottom-12 left-0 z-50 w-52 rounded-2xl border border-[#E5E0D8] bg-white p-1.5 shadow-xl dark:border-[#36322E] dark:bg-[#242220]">
 
-                            {/* FILE */}
-
-                            <button
-                                type="button"
-                                onClick={() => openFilePicker("files")}
-                                className="axel-upload-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm transition"
-                            >
-                                <FileText size={18} />
-
-                                <div className="text-left">
-                                    <p className="font-medium">
-                                        Files
-                                    </p>
-
-                                    <p className="text-xs text-slate-500">
-                                        PDF, DOCX, CSV...
-                                    </p>
-                                </div>
-                            </button>
-
-
-                            {/* IMAGE UPLOAD */}
-
-                            <button
-                                type="button"
-                                onClick={() => openFilePicker("images")}
-                                className="axel-upload-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm transition"
-                            >
-                                <ImageIcon size={18} />
-
-                                <div className="text-left">
-                                    <p className="font-medium">
-                                        Images
-                                    </p>
-
-                                    <p className="text-xs text-slate-500">
-                                        PNG, JPG, WEBP...
-                                    </p>
-                                </div>
-                            </button>
-
-
-                            {/* GENERATE IMAGE */}
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setImageMode(true);
-                                    setShowUploadMenu(false);
-                                }}
-                                className="axel-upload-item flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm transition"
-                            >
-                                <span className="flex h-[18px] w-[18px] items-center justify-center text-base">
-                                    🎨
-                                </span>
-
-                                <div className="text-left">
-                                    <p className="font-medium">
-                                        Generate Image
-                                    </p>
-
-                                    <p className="text-xs text-slate-500">
-                                        Create an image with AI
-                                    </p>
-                                </div>
-                            </button>
-
+                      <button
+                        type="button"
+                        onClick={() => openFilePicker("files")}
+                        className="axel-upload-item flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1C1917] transition hover:bg-[#F3F1EC] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
+                      >
+                        <FileText size={16} className="text-[#0F766E] dark:text-[#14B8A6]" />
+                        <div>
+                          <p className="font-semibold">Files</p>
+                          <p className="text-[10px] text-[#78716C] dark:text-[#9E9790]">PDF, DOCX, CSV...</p>
                         </div>
-                    )}
-                 </div>
-                {/* FILE INPUT */}
+                      </button>
 
+                      <button
+                        type="button"
+                        onClick={() => openFilePicker("images")}
+                        className="axel-upload-item flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1C1917] transition hover:bg-[#F3F1EC] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
+                      >
+                        <ImageIcon size={16} className="text-[#0F766E] dark:text-[#14B8A6]" />
+                        <div>
+                          <p className="font-semibold">Images</p>
+                          <p className="text-[10px] text-[#78716C] dark:text-[#9E9790]">PNG, JPG, WEBP...</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageMode(true);
+                          setShowUploadMenu(false);
+                        }}
+                        className="axel-upload-item flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1C1917] transition hover:bg-[#F3F1EC] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
+                      >
+                        <span className="flex h-4 w-4 items-center justify-center text-sm">🎨</span>
+                        <div>
+                          <p className="font-semibold">Generate Image</p>
+                          <p className="text-[10px] text-[#78716C] dark:text-[#9E9790]">Create image with AI</p>
+                        </div>
+                      </button>
+
+                    </div>
+                  )}
+                </div>
+
+                {/* FILE INPUT */}
                 <input
                   ref={fileInputRef}
                   type="file"
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-
                     handleFileUpload(file);
                   }}
                 />
 
                 {/* MIC */}
-
+                <button type="button" onClick={toggleVoiceMode} aria-label={voiceMode ? "Exit Voice Mode" : "Start Voice Mode"} title={voiceMode ? "Exit Voice Mode" : "Start Voice Mode"} className={`axel-control-button rounded-xl p-2 text-[#78716C] transition hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] ${voiceMode ? "bg-[#E6F2F0] text-[#0F766E] dark:bg-[#182C29] dark:text-[#5BB6AA]" : ""}`}><AudioLines size={19} /></button>
                 <button
                   type="button"
-                  className="axel-control-button rounded-xl p-2.5 transition"
+                  onClick={toggleSpeechRecognition}
+                  aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                  title={isListening ? "Stop voice input" : "Start voice input"}
+                  className={`axel-control-button rounded-xl p-2 text-[#78716C] transition hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF] ${isListening ? "animate-pulse bg-[#0F766E] text-white ring-2 ring-[#0F766E]/30 dark:bg-[#14B8A6] dark:text-[#181716]" : ""}`}
                 >
-                  <Mic size={20} />
+                  <Mic size={19} />
                 </button>
               </div>
 
-              {/* =================================================
-                                AI MODEL SELECTOR
-                            ================================================= */}
+              {/* MODEL SELECTOR & SEND BUTTON */}
 
               <div className="flex items-center gap-2">
                 {/* PROVIDER */}
 
                 <div className="relative">
-                  <div className="axel-model-provider flex items-center gap-1 rounded-xl border px-2">
-                    <Sparkles size={14} className="text-blue-400" />
+                  <div className="axel-model-provider flex items-center gap-1 rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] px-2 py-1 text-xs text-[#1C1917] dark:border-[#36322E] dark:bg-[#181716] dark:text-[#F5F3EF]">
+                    <Sparkles size={13} className="text-[#0F766E] dark:text-[#14B8A6]" />
 
                     <select
                       value={selectedProvider}
                       onChange={(e) => handleProviderChange(e.target.value)}
                       disabled={isTyping || uploading}
-                      className="axel-model-select cursor-pointer appearance-none bg-transparent px-2 py-2 text-xs font-medium outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                      className="axel-model-select cursor-pointer appearance-none bg-transparent pr-4 text-xs font-medium text-[#1C1917] outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#F5F3EF]"
                     >
-                      <option value="gemini" className="axel-model-option">
+                      <option value="gemini" className="bg-[#FAF9F6] text-[#1C1917] dark:bg-[#242220] dark:text-[#F5F3EF]">
                         Gemini
                       </option>
 
-                      <option value="groq" className="axel-model-option">
+                      <option value="groq" className="bg-[#FAF9F6] text-[#1C1917] dark:bg-[#242220] dark:text-[#F5F3EF]">
                         Groq
                       </option>
                     </select>
 
                     <ChevronDown
-                      size={14}
-                      className="pointer-events-none text-slate-500"
+                      size={13}
+                      className="pointer-events-none -ml-3 text-[#78716C] dark:text-[#9E9790]"
                     />
                   </div>
                 </div>
 
                 {/* MODEL */}
 
-                <div className="relative hidden sm:block">
+                <div className="relative">
                   <select
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
                     disabled={isTyping || uploading}
-                    className="axel-model-select axel-model-name cursor-pointer appearance-none rounded-xl border px-3 py-2 text-xs outline-none transition hover:border-blue-500 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="axel-model-select axel-model-name w-[130px] max-w-[44vw] cursor-pointer appearance-none rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#1C1917] outline-none transition hover:border-[#0F766E] focus:border-[#0F766E] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#36322E] dark:bg-[#181716] dark:text-[#F5F3EF] dark:hover:border-[#14B8A6] dark:focus:border-[#14B8A6] sm:w-auto sm:max-w-none"
                   >
                     {models[selectedProvider]?.map((item) => (
                       <option
                         key={item.value}
                         value={item.value}
-                        className="axel-model-option"
+                        className="bg-[#FAF9F6] text-[#1C1917] dark:bg-[#242220] dark:text-[#F5F3EF]"
                       >
                         {item.label}
                       </option>
@@ -1331,29 +1110,29 @@ const ChatInput = ({
                   </select>
                 </div>
 
-                {/* SEND */}
+                {/* SEND BUTTON */}
 
                 <button
                   type="button"
                   onClick={handleSend}
                   disabled={!canSend}
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
+                  data-can-send={canSend}
+                  aria-label="Send message"
+                  className={`axel-send-button flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-150 ${
                     canSend
-                      ? "bg-blue-600 text-white hover:scale-105 hover:bg-blue-700"
-                      : "cursor-not-allowed bg-slate-400 text-slate-200"
+                      ? "bg-[#0F766E] text-white hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]"
+                      : "cursor-not-allowed bg-[#D6D1C7] text-[#78716C] dark:bg-[#383430] dark:text-[#807A74]"
                   }`}
                 >
-                  <ArrowUp size={18} />
+                  <ArrowUp size={16} />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* =================================================
-                        DISCLAIMER
-                    ================================================= */}
+          {/* DISCLAIMER */}
 
-          <p className="mt-3 text-center text-xs text-slate-500">
+          <p className="axel-send-disclaimer mt-2 text-center text-[11px] text-[#A8A29E] dark:text-[#807A74]">
             AXEL can make mistakes. Verify important information.
           </p>
         </div>

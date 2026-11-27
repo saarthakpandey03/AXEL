@@ -15,7 +15,7 @@ services:
 
     volumes:
       - ./backend/uploads:/app/backend/uploads
-      - ./chroma_db:/app/chroma_db
+      - ./myDB:/app/myDB
 
     restart: unless-stopped
 

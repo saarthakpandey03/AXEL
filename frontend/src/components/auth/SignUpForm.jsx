@@ -60,24 +60,18 @@ const SignUpForm = () => {
                     : value,
         }));
 
-        // Clear related error
         if (errors[name]) {
-
             setErrors((prev) => ({
                 ...prev,
                 [name]: "",
             }));
-
         }
 
-        // Clear server error
         if (errors.server) {
-
             setErrors((prev) => ({
                 ...prev,
                 server: "",
             }));
-
         }
     };
 
@@ -90,93 +84,37 @@ const SignUpForm = () => {
 
         const validationErrors = {};
 
-
-        // Name
-
         if (!formData.name.trim()) {
-
-            validationErrors.name =
-                "Full name is required";
-
-        } else if (
-            formData.name.trim().length < 2
-        ) {
-
-            validationErrors.name =
-                "Enter a valid name";
-
+            validationErrors.name = "Full name is required";
+        } else if (formData.name.trim().length < 2) {
+            validationErrors.name = "Enter a valid name";
         }
-
-
-        // Email
 
         if (!formData.email.trim()) {
-
-            validationErrors.email =
-                "Email is required";
-
-        } else if (
-            !/\S+@\S+\.\S+/.test(
-                formData.email.trim()
-            )
-        ) {
-
-            validationErrors.email =
-                "Enter a valid email";
-
+            validationErrors.email = "Email is required";
+        } else if (!/\S+@\S+\.\S+/.test(formData.email.trim())) {
+            validationErrors.email = "Enter a valid email";
         }
-
-
-        // Password
 
         if (!formData.password) {
-
-            validationErrors.password =
-                "Password is required";
-
-        } else if (
-            formData.password.length < 8
-        ) {
-
-            validationErrors.password =
-                "Password must be at least 8 characters";
-
+            validationErrors.password = "Password is required";
+        } else if (formData.password.length < 8) {
+            validationErrors.password = "Password must be at least 8 characters";
         }
-
-
-        // Confirm Password
 
         if (!formData.confirmPassword) {
-
-            validationErrors.confirmPassword =
-                "Please confirm your password";
-
-        } else if (
-            formData.password !==
-            formData.confirmPassword
-        ) {
-
-            validationErrors.confirmPassword =
-                "Passwords do not match";
-
+            validationErrors.confirmPassword = "Please confirm your password";
+        } else if (formData.password !== formData.confirmPassword) {
+            validationErrors.confirmPassword = "Passwords do not match";
         }
-
-
-        // Terms
 
         if (!formData.terms) {
-
-            validationErrors.terms =
-                "You must agree to the Terms of Service";
-
+            validationErrors.terms = "You must agree to the Terms of Service";
         }
-
 
         setErrors(validationErrors);
 
-        return (
-            Object.keys(validationErrors).length === 0
-        );
+        return Object.keys(validationErrors).length === 0;
     };
 
 
@@ -202,102 +140,75 @@ const SignUpForm = () => {
                 password: formData.password,
             });
 
-
-            console.log(
-                "SIGNUP SUCCESS:",
-                data
-            );
-
-
-            // If backend returns token,
-            // save it directly.
-
             if (data?.access_token) {
-
                 localStorage.setItem(
                     "token",
                     data.access_token
                 );
-
             }
 
             if (data?.user) {
-
                 localStorage.setItem(
                     "user",
                     JSON.stringify(data.user)
                 );
-
             }
-
-
-            // Go to signin after successful signup
 
             navigate("/signin");
 
         } catch (error) {
 
-    console.error("SIGNUP ERROR:", error);
+            const detail = error?.response?.data?.detail;
 
-    const status = error?.response?.status;
-    const detail = error?.response?.data?.detail;
+            let message = "Unable to create account.";
 
-    let message = "Unable to create account.";
-
-    if (typeof detail === "string") {
-        message = detail;
-    }
-
-    if (Array.isArray(detail)) {
-        message = detail
-            .map((item) => item?.msg)
-            .filter(Boolean)
-            .join(", ");
-    }
-
-    if (!error?.response) {
-        message = "Backend server is not reachable.";
-    }
-
-    console.log("STATUS:", status);
-    console.log("DETAIL:", detail);
-
-    setErrors({
-        server: message,
-    });
-
-            } finally {
-
-                setLoading(false);
-
+            if (typeof detail === "string") {
+                message = detail;
             }
+
+            if (Array.isArray(detail)) {
+                message = detail
+                    .map((item) => item?.msg)
+                    .filter(Boolean)
+                    .join(", ");
+            }
+
+            if (!error?.response) {
+                message = "Backend server is not reachable.";
+            }
+
+            setErrors({
+                server: message,
+            });
+
+        } finally {
+
+            setLoading(false);
+
+        }
     };
 
 
     return (
 
-        <div className="relative z-20 w-full max-w-lg rounded-[36px] border border-white/40 bg-white/80 p-8 shadow-[0_40px_120px_rgba(15,23,42,.16)] backdrop-blur-3xl lg:p-10">
-
+        <div className="axel-auth-card relative z-20 w-full max-w-lg rounded-[28px] border border-[#E5E0D8] bg-white p-7 shadow-sm transition-colors duration-300 dark:border-[#36322E] dark:bg-[#242220] sm:p-9">
 
             {/* =========================
                 Header
             ========================= */}
 
-            <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
+            <h2 className="text-3xl font-black tracking-tight text-[#1C1917] dark:text-[#F5F3EF]">
                 Create Account
             </h2>
 
-
-            <p className="mt-3 text-lg leading-7 text-slate-500">
-                Join AXEL and start chatting with your documents, repositories and AI workspace.
+            <p className="mt-2 text-base leading-relaxed text-[#78716C] dark:text-[#9E9790]">
+                Join AXEL and start chatting with documents, codebases and videos.
             </p>
-
 
             <form
                 onSubmit={handleSubmit}
-                className="mt-10 space-y-6"
+                className="mt-7 space-y-4"
             >
-
 
                 {/* =========================
                     Full Name
@@ -307,19 +218,17 @@ const SignUpForm = () => {
 
                     <label
                         htmlFor="name"
-                        className="mb-2 block text-sm font-semibold text-slate-700"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4CECA]"
                     >
                         Full Name
                     </label>
 
-
-                    <div className="group flex h-14 items-center rounded-2xl border border-slate-200 bg-white/80 px-5 transition-all duration-300 hover:border-blue-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+                    <div className="axel-auth-field group flex h-12.5 items-center rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] px-4 transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/20 dark:border-[#36322E] dark:bg-[#1E1C1A] dark:focus-within:border-[#14B8A6]">
 
                         <User
                             size={18}
-                            className="shrink-0 text-slate-400 transition group-focus-within:text-blue-600"
+                            className="shrink-0 text-[#78716C] transition-colors group-focus-within:text-[#0F766E] dark:text-[#9E9790] dark:group-focus-within:text-[#14B8A6]"
                         />
-
 
                         <input
                             id="name"
@@ -328,18 +237,15 @@ const SignUpForm = () => {
                             placeholder="John Doe"
                             value={formData.name}
                             onChange={handleChange}
-                            className="ml-3 w-full bg-transparent text-slate-700 outline-none placeholder:text-slate-400"
+                            className="ml-3 w-full bg-transparent text-sm text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
                         />
 
                     </div>
 
-
                     {errors.name && (
-
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-red-500">
                             {errors.name}
                         </p>
-
                     )}
 
                 </div>
@@ -353,39 +259,34 @@ const SignUpForm = () => {
 
                     <label
                         htmlFor="email"
-                        className="mb-2 block text-sm font-semibold text-slate-700"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4CECA]"
                     >
                         Email Address
                     </label>
 
-
-                    <div className="group flex h-14 items-center rounded-2xl border border-slate-200 bg-white/80 px-5 transition-all duration-300 hover:border-blue-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+                    <div className="axel-auth-field group flex h-12.5 items-center rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] px-4 transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/20 dark:border-[#36322E] dark:bg-[#1E1C1A] dark:focus-within:border-[#14B8A6]">
 
                         <Mail
                             size={18}
-                            className="shrink-0 text-slate-400 transition group-focus-within:text-blue-600"
+                            className="shrink-0 text-[#78716C] transition-colors group-focus-within:text-[#0F766E] dark:text-[#9E9790] dark:group-focus-within:text-[#14B8A6]"
                         />
-
 
                         <input
                             id="email"
                             name="email"
                             type="email"
-                            placeholder="Enter your email"
+                            placeholder="name@example.com"
                             value={formData.email}
                             onChange={handleChange}
-                            className="ml-3 w-full bg-transparent text-slate-700 outline-none placeholder:text-slate-400"
+                            className="ml-3 w-full bg-transparent text-sm text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
                         />
 
                     </div>
 
-
                     {errors.email && (
-
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-red-500">
                             {errors.email}
                         </p>
-
                     )}
 
                 </div>
@@ -399,19 +300,17 @@ const SignUpForm = () => {
 
                     <label
                         htmlFor="password"
-                        className="mb-2 block text-sm font-semibold text-slate-700"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4CECA]"
                     >
                         Password
                     </label>
 
-
-                    <div className="group flex h-14 items-center rounded-2xl border border-slate-200 bg-white/80 px-5 transition-all duration-300 hover:border-blue-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+                    <div className="axel-auth-field group flex h-12.5 items-center rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] px-4 transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/20 dark:border-[#36322E] dark:bg-[#1E1C1A] dark:focus-within:border-[#14B8A6]">
 
                         <Lock
                             size={18}
-                            className="shrink-0 text-slate-400 transition group-focus-within:text-blue-600"
+                            className="shrink-0 text-[#78716C] transition-colors group-focus-within:text-[#0F766E] dark:text-[#9E9790] dark:group-focus-within:text-[#14B8A6]"
                         />
-
 
                         <input
                             id="password"
@@ -421,12 +320,11 @@ const SignUpForm = () => {
                                     ? "text"
                                     : "password"
                             }
-                            placeholder="Create a password"
+                            placeholder="At least 8 characters"
                             value={formData.password}
                             onChange={handleChange}
-                            className="ml-3 w-full bg-transparent text-slate-700 outline-none placeholder:text-slate-400"
+                            className="ml-3 w-full bg-transparent text-sm text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
                         />
-
 
                         <button
                             type="button"
@@ -435,26 +333,21 @@ const SignUpForm = () => {
                                     (prev) => !prev
                                 )
                             }
-                            className="ml-2 shrink-0 text-slate-400 transition hover:text-slate-700"
+                            className="ml-2 shrink-0 text-[#78716C] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:text-[#F5F3EF]"
                         >
-
                             {showPassword ? (
                                 <EyeOff size={18} />
                             ) : (
                                 <Eye size={18} />
                             )}
-
                         </button>
 
                     </div>
 
-
                     {errors.password && (
-
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-red-500">
                             {errors.password}
                         </p>
-
                     )}
 
                 </div>
@@ -468,19 +361,17 @@ const SignUpForm = () => {
 
                     <label
                         htmlFor="confirmPassword"
-                        className="mb-2 block text-sm font-semibold text-slate-700"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4CECA]"
                     >
                         Confirm Password
                     </label>
 
-
-                    <div className="group flex h-14 items-center rounded-2xl border border-slate-200 bg-white/80 px-5 transition-all duration-300 hover:border-blue-300 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+                    <div className="axel-auth-field group flex h-12.5 items-center rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] px-4 transition-all duration-200 focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/20 dark:border-[#36322E] dark:bg-[#1E1C1A] dark:focus-within:border-[#14B8A6]">
 
                         <Lock
                             size={18}
-                            className="shrink-0 text-slate-400 transition group-focus-within:text-blue-600"
+                            className="shrink-0 text-[#78716C] transition-colors group-focus-within:text-[#0F766E] dark:text-[#9E9790] dark:group-focus-within:text-[#14B8A6]"
                         />
-
 
                         <input
                             id="confirmPassword"
@@ -490,14 +381,13 @@ const SignUpForm = () => {
                                     ? "text"
                                     : "password"
                             }
-                            placeholder="Confirm your password"
+                            placeholder="Re-enter password"
                             value={
                                 formData.confirmPassword
                             }
                             onChange={handleChange}
-                            className="ml-3 w-full bg-transparent text-slate-700 outline-none placeholder:text-slate-400"
+                            className="ml-3 w-full bg-transparent text-sm text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
                         />
-
 
                         <button
                             type="button"
@@ -506,26 +396,21 @@ const SignUpForm = () => {
                                     (prev) => !prev
                                 )
                             }
-                            className="ml-2 shrink-0 text-slate-400 transition hover:text-slate-700"
+                            className="ml-2 shrink-0 text-[#78716C] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:text-[#F5F3EF]"
                         >
-
                             {showConfirmPassword ? (
                                 <EyeOff size={18} />
                             ) : (
                                 <Eye size={18} />
                             )}
-
                         </button>
 
                     </div>
 
-
                     {errors.confirmPassword && (
-
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-red-500">
                             {errors.confirmPassword}
                         </p>
-
                     )}
 
                 </div>
@@ -535,44 +420,35 @@ const SignUpForm = () => {
                     Terms
                 ========================= */}
 
-                <div>
+                <div className="pt-1">
 
-                    <label className="flex items-start gap-3 text-sm leading-6 text-slate-600">
+                    <label className="flex items-start gap-2.5 text-xs text-[#78716C] dark:text-[#9E9790]">
 
                         <input
                             type="checkbox"
                             name="terms"
                             checked={formData.terms}
                             onChange={handleChange}
-                            className="mt-1 h-4 w-4 rounded accent-blue-600"
+                            className="mt-0.5 h-4 w-4 rounded border-[#E5E0D8] accent-[#0F766E] dark:border-[#36322E]"
                         />
 
-
                         <span>
-
                             I agree to the{" "}
-
-                            <span className="cursor-pointer font-semibold text-blue-600 hover:text-blue-700">
-                                Terms of Service
+                            <span className="cursor-pointer font-semibold text-[#0F766E] dark:text-[#14B8A6]">
+                                Terms
                             </span>{" "}
-
                             and{" "}
-
-                            <span className="cursor-pointer font-semibold text-blue-600 hover:text-blue-700">
+                            <span className="cursor-pointer font-semibold text-[#0F766E] dark:text-[#14B8A6]">
                                 Privacy Policy
                             </span>
-
                         </span>
 
                     </label>
 
-
                     {errors.terms && (
-
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-red-500">
                             {errors.terms}
                         </p>
-
                     )}
 
                 </div>
@@ -583,13 +459,9 @@ const SignUpForm = () => {
                 ========================= */}
 
                 {errors.server && (
-
-                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
                         {errors.server}
-
                     </div>
-
                 )}
 
 
@@ -600,23 +472,16 @@ const SignUpForm = () => {
                 <button
                     type="submit"
                     disabled={loading}
-                    className="group flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-base font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:from-blue-600 hover:to-blue-500 hover:shadow-[0_20px_40px_rgba(37,99,235,.35)] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="axel-auth-submit group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#0D645D] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]"
                 >
-
-                    {loading
-                        ? "Creating Account..."
-                        : "Create Account"}
-
+                    {loading ? "Creating Account..." : "Create Account"}
 
                     {!loading && (
-
                         <ArrowRight
-                            size={18}
-                            className="transition-transform duration-300 group-hover:translate-x-1"
+                            size={17}
+                            className="transition-transform duration-200 group-hover:translate-x-1"
                         />
-
                     )}
-
                 </button>
 
             </form>
@@ -626,39 +491,29 @@ const SignUpForm = () => {
                 Divider
             ========================= */}
 
-            <div className="my-8 flex items-center">
-
-                <div className="h-px flex-1 bg-slate-200" />
-
-                <span className="mx-5 text-xs font-semibold tracking-[3px] text-slate-400">
-                    OR SIGN UP WITH
+            <div className="my-6 flex items-center">
+                <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
+                <span className="mx-4 text-[11px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#9E9790]">
+                    OR
                 </span>
-
-                <div className="h-px flex-1 bg-slate-200" />
-
+                <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
             </div>
-
 
             <SocialLogin />
 
-
             {/* =========================
-                Sign In
+                Sign In Link
             ========================= */}
 
-            <p className="mt-8 text-center text-slate-500">
-
+            <p className="mt-6 text-center text-xs sm:text-sm text-[#78716C] dark:text-[#9E9790]">
                 Already have an account?{" "}
-
                 <Link
                     to="/signin"
-                    className="font-semibold text-blue-600 transition hover:text-blue-700"
+                    className="font-semibold text-[#0F766E] transition hover:text-[#0D645D] dark:text-[#14B8A6] dark:hover:text-[#2DD4BF]"
                 >
                     Sign In
                 </Link>
-
             </p>
-
 
             <AuthFooter />
 

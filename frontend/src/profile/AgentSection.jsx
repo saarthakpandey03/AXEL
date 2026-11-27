@@ -40,18 +40,19 @@ const AgentSection = () => {
             <div
                 className="
                     flex
-                    h-11
-                    w-11
+                    h-10
+                    w-10
                     shrink-0
                     items-center
                     justify-center
                     rounded-full
-                    bg-gradient-to-r
-                    from-blue-500
-                    to-cyan-400
-                    font-semibold
+                    bg-[#0F766E]
+                    text-sm
+                    font-bold
                     text-white
-                    shadow-lg
+                    shadow-xs
+                    dark:bg-[#14B8A6]
+                    dark:text-[#181716]
                 "
             >
                 {initial}
@@ -65,9 +66,9 @@ const AgentSection = () => {
                 <h2
                     className="
                         truncate
-                        text-base
-                        font-semibold
-                        text-white
+                        text-sm
+                        font-bold
+                        text-[#1C1917] dark:text-[#F5F3EF]
                     "
                 >
                     {name}
@@ -78,7 +79,7 @@ const AgentSection = () => {
                     className="
                         truncate
                         text-xs
-                        text-slate-400
+                        text-[#78716C] dark:text-[#9E9790]
                     "
                 >
                     {email || "Free Plan"}

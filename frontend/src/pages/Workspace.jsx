@@ -12,7 +12,7 @@ const removeDuplicateMessages = (messages) => {
         return [];
     }
 
-    const seen = new Set();
+    const seenIds = new Set();
 
     return messages.filter((message) => {
 
@@ -20,20 +20,12 @@ const removeDuplicateMessages = (messages) => {
             return false;
         }
 
-        const attachmentName =
-            message.attachment?.name || "";
-
-        const attachmentType =
-            message.attachment?.type || "";
-
-        const key =
-            `${message.role}::${message.content || ""}::${attachmentName}::${attachmentType}`;
-
-        if (seen.has(key)) {
+        // Repeated prompts are valid conversation history. Only collapse an
+        // actual duplicate record when it carries the same stable message ID.
+        if (message.id && seenIds.has(message.id)) {
             return false;
         }
-
-        seen.add(key);
+        if (message.id) seenIds.add(message.id);
 
         return true;
     });
@@ -90,6 +82,23 @@ const normalizeRecentChats = (chats) => {
     });
 };
 
+const getInitialActiveId = () => localStorage.getItem("active_chat_id");
+
+const getInitialMessages = () => {
+    try {
+        const activeId = getInitialActiveId();
+        if (activeId) {
+            const chats = JSON.parse(localStorage.getItem("axel_recent_chats") || "[]");
+            const activeChat = chats.find((chat) => chat?.id === activeId || chat?.sessionId === activeId);
+            return removeDuplicateMessages(activeChat?.messages || []);
+        }
+        return removeDuplicateMessages(JSON.parse(localStorage.getItem("axel_messages") || "[]"));
+    } catch (error) {
+        console.error("Failed to load messages:", error);
+        return [];
+    }
+};
+
 
 // =================================================
 // Workspace
@@ -111,38 +120,9 @@ const Workspace = () => {
     // Current Chat Messages
     // =================================================
 
-    const [messages, setMessages] = useState(() => {
-
-        try {
-
-            const savedMessages =
-                localStorage.getItem(
-                    "axel_messages"
-                );
-
-            if (!savedMessages) {
-                return [];
-            }
-
-            const parsedMessages =
-                JSON.parse(savedMessages);
-
-            return removeDuplicateMessages(
-                parsedMessages
-            );
-
-        } catch (error) {
-
-            console.error(
-                "Failed to load messages:",
-                error
-            );
-
-            return [];
-
-        }
-
-    });
+    const [activeChatId, setActiveChatId] = useState(getInitialActiveId);
+    const [chatGeneration, setChatGeneration] = useState(0);
+    const [messages, setMessages] = useState(getInitialMessages);
 
 
     // =================================================
@@ -255,6 +235,8 @@ const Workspace = () => {
         setMessages([]);
 
         setIsTyping(false);
+        setActiveChatId(null);
+        setChatGeneration((generation) => generation + 1);
 
         localStorage.removeItem(
             "session_id"
@@ -264,6 +246,22 @@ const Workspace = () => {
             "axel_messages"
         );
 
+        localStorage.removeItem("active_chat_id");
+        try {
+            const user = JSON.parse(localStorage.getItem("user") || "null");
+            const userId = user?.id || user?._id || user?.email;
+            if (userId) localStorage.removeItem(`axel_session_${userId}`);
+        } catch {
+            // Session cleanup is best-effort if local user data is malformed.
+        }
+
+    };
+
+    const handleDeleteChat = (chat) => {
+        setRecentChats((previous) => previous.filter((item) => item.id !== chat.id));
+        if (activeChatId === chat.id || activeChatId === chat.sessionId) {
+            handleNewChat();
+        }
     };
 
 
@@ -290,6 +288,14 @@ const Workspace = () => {
             setRecentChats={setRecentChats}
 
             onNewChat={handleNewChat}
+
+            activeChatId={activeChatId}
+
+            setActiveChatId={setActiveChatId}
+
+            onDeleteChat={handleDeleteChat}
+
+            chatGeneration={chatGeneration}
 
         />
 

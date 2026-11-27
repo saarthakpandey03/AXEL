@@ -1,4 +1,5 @@
 import os
+import asyncio
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -20,6 +21,9 @@ from backend.memory.conversation import (
     add_message,
     build_context,
 )
+from backend.core.provider_fallback import generate_with_gemini_fallback
+from backend.core.voice_models import generate_voice_gemini
+from backend.database.vectorDB import EmbeddingMigrationRequiredError
 
 
 # =========================================================
@@ -129,6 +133,7 @@ Instructions:
 - Answer in your own words.
 - Do not copy the context unnecessarily.
 - Keep the answer concise and useful.
+- Respond in the same language and script as the user's latest question. For mixed-language questions, respond naturally using the same language mix. Do not translate unless asked.
 - If the answer is not available in the context,
   reply exactly: "I don't know."
 
@@ -144,7 +149,9 @@ Current date and time:
 def index_document(
     text: str,
     collection_name: str,
-    session_id: str
+    session_id: str,
+    filename: str = "",
+    file_type: str = "",
 ):
 
     if not text or not text.strip():
@@ -189,16 +196,19 @@ def index_document(
     # No SentenceTransformer / Torch required.
     # =====================================================
 
-    create_vector_db(
+    index_result = create_vector_db(
         chunks=chunks,
         collection_name=collection_name,
         session_id=session_id,
+        filename=filename,
+        file_type=file_type,
     )
 
 
     print(
         "[AXEL RAG] Document indexed successfully."
     )
+    return index_result
 
 
 # =========================================================
@@ -227,74 +237,14 @@ def generate_with_gemini(
     )
 
 
-    try:
-
-        response = (
-            gemini_client
-            .models
-            .generate_content(
-                model=selected_model,
-                contents=prompt,
-            )
-        )
-
-
-        answer = response.text
-
-
-        if not answer:
-
-            raise RuntimeError(
-                "Gemini returned an empty response."
-            )
-
-
-        answer = answer.strip()
-
-
-        if not answer:
-
-            raise RuntimeError(
-                "Gemini returned an empty response."
-            )
-
-
-        return answer
-
-
-    except Exception as e:
-
-        error_text = str(e)
-
-
-        print(
-            "[GEMINI RAG ERROR]"
-        )
-
-        print(
-            f"Type: {type(e).__name__}"
-        )
-
-        print(
-            f"Message: {error_text}"
-        )
-
-
-        if (
-            "429" in error_text
-            or "RESOURCE_EXHAUSTED" in error_text
-            or "quota" in error_text.lower()
-        ):
-
-            raise RuntimeError(
-                "GEMINI_QUOTA_EXCEEDED"
-            )
-
-
-        raise RuntimeError(
-            f"Gemini request failed: "
-            f"{error_text}"
-        )
+    response = gemini_client.models.generate_content(
+        model=selected_model,
+        contents=prompt,
+    )
+    answer = (getattr(response, "text", None) or "").strip()
+    if not answer:
+        raise RuntimeError("Gemini returned an empty response.")
+    return answer
 
 
 # =========================================================
@@ -323,84 +273,27 @@ def generate_with_groq(
     )
 
 
-    try:
-
-        response = (
-            groq_client
-            .chat
-            .completions
-            .create(
-
-                model=selected_model,
-
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    }
-                ],
-            )
-        )
-
-
-        answer = (
-            response
-            .choices[0]
-            .message
-            .content
-        )
-
-
-        if not answer:
-
-            raise RuntimeError(
-                "Groq returned an empty response."
-            )
-
-
-        answer = answer.strip()
-
-
-        if not answer:
-
-            raise RuntimeError(
-                "Groq returned an empty response."
-            )
-
-
-        return answer
-
-
-    except Exception as e:
-
-        print(
-            "[GROQ RAG ERROR]"
-        )
-
-        print(
-            f"Type: {type(e).__name__}"
-        )
-
-        print(
-            f"Message: {str(e)}"
-        )
-
-
-        raise RuntimeError(
-            f"Groq request failed: "
-            f"{str(e)}"
-        )
+    response = groq_client.chat.completions.create(
+        model=selected_model,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    answer = (response.choices[0].message.content or "").strip()
+    if not answer:
+        raise RuntimeError("Groq returned an empty response.")
+    return answer
 
 
 # =========================================================
 # ASK QUESTION
 # =========================================================
 
-def ask_question(
+async def ask_question(
     session_id: str,
     question: str,
     provider: str = "gemini",
-    model: str | None = None
+    model: str | None = None,
+    attachment: dict | None = None,
+    voice_mode: bool = False,
 ):
 
     provider = (
@@ -428,11 +321,7 @@ def ask_question(
     # LOADED KNOWLEDGE SOURCES
     # =====================================================
 
-    loaded_collections = (
-        get_loaded_collections(
-            session_id
-        )
-    )
+    loaded_collections = await get_loaded_collections(session_id)
 
 
     print(
@@ -456,7 +345,7 @@ def ask_question(
     # CONVERSATION HISTORY
     # =====================================================
 
-    history = build_context(
+    history = await build_context(
         session_id,
         limit=10,
     )
@@ -468,11 +357,15 @@ def ask_question(
     # No local embedding model needed.
     # =====================================================
 
-    context = search_all(
-        query=question,
-        collections=loaded_collections,
-        session_id=session_id,
-    )
+    try:
+        context = await asyncio.to_thread(
+            search_all,
+            query=question,
+            collections=loaded_collections,
+            session_id=session_id,
+        )
+    except EmbeddingMigrationRequiredError as error:
+        return str(error)
 
 
     # =====================================================
@@ -518,51 +411,33 @@ def ask_question(
     # GENERATE RESPONSE
     # =====================================================
 
-    if provider == "gemini":
+    selected_model = model or DEFAULT_MODELS[provider]
 
-        try:
+    async def call_gemini():
+        return await asyncio.to_thread(
+            generate_with_gemini, prompt=final_prompt, model=selected_model
+        )
 
-            response = (
-                generate_with_gemini(
-                    prompt=final_prompt,
-                    model=model,
-                )
-            )
+    async def call_groq(groq_model):
+        return await asyncio.to_thread(
+            generate_with_groq, prompt=final_prompt, model=groq_model
+        )
 
+    async def call_voice_gemini(voice_model):
+        return await asyncio.to_thread(
+            generate_with_gemini, prompt=final_prompt, model=voice_model
+        )
 
-        except RuntimeError as e:
-
-            if str(e) == (
-                "GEMINI_QUOTA_EXCEEDED"
-            ):
-
-                print(
-                    "[AXEL] Gemini quota exceeded."
-                )
-
-                print(
-                    "[AXEL] Falling back to Groq..."
-                )
-
-
-                response = (
-                    generate_with_groq(
-                        prompt=final_prompt,
-                        model=None,
-                    )
-                )
-
-            else:
-
-                raise
-
+    if voice_mode and provider == "gemini":
+        response, _actual_model = await generate_voice_gemini(call_voice_gemini)
     else:
-
-        response = (
-            generate_with_groq(
-                prompt=final_prompt,
-                model=model,
-            )
+        response, _final_provider = await generate_with_gemini_fallback(
+        primary_provider=provider,
+        primary_model=selected_model,
+        gemini_call=call_gemini,
+        groq_call=call_groq,
+        groq_model=DEFAULT_MODELS["groq"],
+        secrets=(os.getenv("GEMINI_API_KEY", ""), os.getenv("GROQ_API_KEY", "")),
         )
 
 
@@ -570,14 +445,15 @@ def ask_question(
     # SAVE MEMORY
     # =====================================================
 
-    add_message(
+    await add_message(
         session_id,
         "user",
         question,
+        attachment=attachment,
     )
 
 
-    add_message(
+    await add_message(
         session_id,
         "assistant",
         response,
