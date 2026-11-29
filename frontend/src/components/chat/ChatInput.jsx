@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   Plus,
@@ -19,15 +19,19 @@ import { getSessionId, sendMessage } from "../../services/chatApi";
 import api from "../../services/api";
 import { generateImage } from "../../services/imageApi";
 import { useSettings } from "../../context/SettingsContext";
+import { cancelSpeech, speakResponse } from "../../utils/speechSynthesis";
 
+const currentTimestamp = () => Date.now();
 
 const ChatInput = ({
   setMessages,
   isTyping,
-  setIsTyping,
-  recentChats,
+  setChatLoading,
   setRecentChats,
   setActiveChatId,
+  activeChatId,
+  activeChatIdRef,
+  chatGeneration,
 }) => {
   // =====================================================
   // MESSAGE STATE
@@ -35,6 +39,7 @@ const ChatInput = ({
   const {
     enterToSend,
     notify,
+    speechPreferences,
 } = useSettings();
 
   const [message, setMessage] = useState("");
@@ -43,6 +48,7 @@ const ChatInput = ({
   const [voiceStatus, setVoiceStatus] = useState("idle");
   const [voiceMuted, setVoiceMuted] = useState(false);
   const voiceModeRef = useRef(false);
+  const startingRecordingRef = useRef(false);
   const mediaRecorderRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const audioContextRef = useRef(null);
@@ -50,18 +56,40 @@ const ChatInput = ({
   const audioChunksRef = useRef([]);
   const draftBeforeSpeechRef = useRef("");
   const voiceDraftRef = useRef(false);
+  const messageEditVersionRef = useRef(0);
+  const composerConversationRef = useRef(
+    activeChatId || `new:${chatGeneration}`
+  );
+  const activeConversationRef = useRef(activeChatId);
+  const requestIdsByConversationRef = useRef(new Map());
 
   const markActiveChat = (sessionId) => {
     if (!sessionId) return;
     localStorage.setItem("active_chat_id", sessionId);
+    localStorage.setItem("session_id", sessionId);
+    activeConversationRef.current = sessionId;
+    if (activeChatIdRef) activeChatIdRef.current = sessionId;
     setActiveChatId?.(sessionId);
   };
 
   const [showUploadMenu, setShowUploadMenu] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState(null);
+  const previewUrlRef = useRef(null);
 
-  const [uploading, setUploading] = useState(false);
+  const [uploadingByChatId, setUploadingByChatId] = useState({});
+  const uploading = Boolean(uploadingByChatId[activeChatId]);
+
+  const setConversationUploading = (chatId, value) => {
+    if (!chatId) return;
+    setUploadingByChatId((previous) => {
+      if (Boolean(previous[chatId]) === Boolean(value)) return previous;
+      const next = { ...previous };
+      if (value) next[chatId] = true;
+      else delete next[chatId];
+      return next;
+    });
+  };
 
   const [previewUrl, setPreviewUrl] = useState(null);
 
@@ -79,14 +107,10 @@ const ChatInput = ({
 
     const [imageMode, setImageMode] = useState(false);
 
-    const [imageAspectRatio, setImageAspectRatio] =
-        useState("1:1");
+    const [imageAspectRatio] = useState("1:1");
 
-    const [imageSize, setImageSize] =
-        useState("1K");
+    const [imageSize] = useState("1K");
 
-    const [generatingImage, setGeneratingImage] =
-        useState(false);
 
   // =====================================================
   // MODEL OPTIONS
@@ -114,19 +138,53 @@ const ChatInput = ({
 
   const fileInputRef = useRef(null);
 
-  const sendingRef = useRef(false);
+  const setFilePreview = (file) => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    const nextUrl = file?.type?.startsWith("image/")
+      ? URL.createObjectURL(file)
+      : null;
+    previewUrlRef.current = nextUrl;
+    setPreviewUrl(nextUrl);
+  };
+
+  const composerConversationKey = activeChatId || `new:${chatGeneration}`;
+
+  useLayoutEffect(() => {
+    activeConversationRef.current = activeChatIdRef?.current ?? activeChatId;
+    if (composerConversationRef.current === composerConversationKey) return;
+    composerConversationRef.current = composerConversationKey;
+    setMessage("");
+    setSelectedFile(null);
+    setFilePreview(null);
+    setShowUploadMenu(false);
+    setImageMode(false);
+  }, [composerConversationKey, activeChatId, activeChatIdRef]);
 
   useEffect(() => () => {
     clearTimeout(silenceTimerRef.current);
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
     audioContextRef.current?.close();
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
   }, []);
 
   const stopVoiceRecording = () => {
     clearTimeout(silenceTimerRef.current);
     if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+  };
+
+  const deactivateVoiceMode = () => {
+    voiceModeRef.current = false;
+    setVoiceMode(false);
+    setVoiceStatus("idle");
+    clearTimeout(silenceTimerRef.current);
+    cancelSpeech();
+    stopVoiceRecording();
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+    audioContextRef.current?.close();
+    audioContextRef.current = null;
   };
 
   const toggleSpeechRecognition = async () => {
@@ -136,11 +194,19 @@ const ChatInput = ({
     }
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       notify("Voice input unavailable", "This browser does not support audio recording.");
+      if (voiceModeRef.current) deactivateVoiceMode();
       return;
     }
+    if (startingRecordingRef.current) return;
+    startingRecordingRef.current = true;
+    const requestedVoiceMode = voiceModeRef.current;
     draftBeforeSpeechRef.current = message.trimEnd();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (requestedVoiceMode && !voiceModeRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
       const recorder = new MediaRecorder(stream);
@@ -151,16 +217,23 @@ const ChatInput = ({
       analyser.fftSize = 512;
       audioContext.createMediaStreamSource(stream).connect(analyser);
       const levels = new Uint8Array(analyser.fftSize);
-      let lastVoiceAt = Date.now();
+      let speechDetected = false;
+      const listeningStartedAt = currentTimestamp();
+      let lastVoiceAt = listeningStartedAt;
       const monitorSilence = () => {
         if (recorder.state !== "recording") return;
         analyser.getByteTimeDomainData(levels);
         let sum = 0;
         for (const sample of levels) { const centered = (sample - 128) / 128; sum += centered * centered; }
         const rms = Math.sqrt(sum / levels.length);
-        if (rms > 0.025) lastVoiceAt = Date.now();
-        if (Date.now() - lastVoiceAt >= 3500) { stopVoiceRecording(); return; }
-        silenceTimerRef.current = setTimeout(monitorSilence, 200);
+        if (rms > 0.025) {
+          speechDetected = true;
+          lastVoiceAt = Date.now();
+        }
+        const silenceLimit = speechDetected ? 2500 : 3000;
+        const silenceStart = speechDetected ? lastVoiceAt : listeningStartedAt;
+        if (Date.now() - silenceStart >= silenceLimit) { stopVoiceRecording(); return; }
+        silenceTimerRef.current = setTimeout(monitorSilence, 150);
       };
       recorder.ondataavailable = (event) => { if (event.data.size) audioChunksRef.current.push(event.data); };
       recorder.onstop = async () => {
@@ -170,7 +243,16 @@ const ChatInput = ({
         mediaStreamRef.current = null;
         audioContextRef.current = null;
         mediaRecorderRef.current = null;
-        if (!audioChunksRef.current.length) return;
+        if (!speechDetected) {
+          audioChunksRef.current = [];
+          if (voiceModeRef.current) deactivateVoiceMode();
+          else setVoiceStatus("idle");
+          return;
+        }
+        if (!audioChunksRef.current.length) {
+          if (voiceModeRef.current) deactivateVoiceMode();
+          return;
+        }
         try {
           const audio = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
           const form = new FormData();
@@ -187,20 +269,27 @@ const ChatInput = ({
               await handleSend(spokenDraft);
             }
           }
-          else notify("Voice input", "No speech was detected. Try recording again.");
+          else {
+            notify("Voice input", "No speech was detected. Try recording again.");
+            if (voiceModeRef.current) deactivateVoiceMode();
+          }
         } catch (error) {
           notify("Transcription failed", error.response?.data?.detail || "Could not transcribe this recording. Please try again.");
+          if (voiceModeRef.current) deactivateVoiceMode();
         }
       };
       recorder.start(250);
       setIsListening(true);
-      silenceTimerRef.current = setTimeout(monitorSilence, 200);
+      silenceTimerRef.current = setTimeout(monitorSilence, 150);
     } catch (error) {
       setIsListening(false);
       setVoiceStatus("error");
       mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
       mediaStreamRef.current = null;
       notify("Microphone unavailable", error.name === "NotAllowedError" ? "Microphone permission was denied. Allow microphone access in your browser settings." : "Could not access the microphone. Check browser permissions and try again.");
+      if (voiceModeRef.current) deactivateVoiceMode();
+    } finally {
+      startingRecordingRef.current = false;
     }
   };
 
@@ -213,30 +302,6 @@ const ChatInput = ({
 
     localStorage.setItem("axel_model", selectedModel);
   }, [selectedProvider, selectedModel]);
-
-  // =====================================================
-  // IMAGE PREVIEW
-  // =====================================================
-
-  useEffect(() => {
-    if (!selectedFile) {
-      setPreviewUrl(null);
-      return;
-    }
-
-    if (!selectedFile.type.startsWith("image/")) {
-      setPreviewUrl(null);
-      return;
-    }
-
-    const url = URL.createObjectURL(selectedFile);
-
-    setPreviewUrl(url);
-
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [selectedFile]);
 
   // =====================================================
   // PROVIDER CHANGE
@@ -259,7 +324,7 @@ const ChatInput = ({
     if (!file) return;
 
     setSelectedFile(file);
-    setUploading(false);
+    setFilePreview(file);
     setShowUploadMenu(false);
   };
 
@@ -271,8 +336,7 @@ const ChatInput = ({
     if (uploading) return;
 
     setSelectedFile(null);
-
-    setPreviewUrl(null);
+    setFilePreview(null);
   };
 
   // =====================================================
@@ -318,28 +382,35 @@ const ChatInput = ({
             }));
 
             const existingChat = normalizedChats.find(
-                (chat) => chat.sessionId === sessionId
+                (chat) => chat.sessionId === sessionId || chat.id === sessionId
             );
+
+            const existingMessages = existingChat?.messages || [];
+            const messages = [...existingMessages];
+            for (const candidate of [userMessage, aiMessage]) {
+                if (!candidate) continue;
+                const messageIndex = messages.findIndex((item) => item.id === candidate.id);
+                if (messageIndex >= 0) {
+                    messages[messageIndex] = { ...messages[messageIndex], ...candidate };
+                } else {
+                    messages.push(candidate);
+                }
+            }
+            const titleMessage = userMessage || existingMessages.find((item) => item.role === "user");
 
             const updatedChat = existingChat
                 ? {
                       ...existingChat,
-
-                      messages: [
-                          ...(existingChat.messages || []),
-                          userMessage,
-                          ...(aiMessage
-                              ? [aiMessage]
-                              : []),
-                      ],
+                      sessionId,
+                      messages,
 
                       title:
                           existingChat.title ||
-                          userMessage.content?.slice(
+                          titleMessage?.content?.slice(
                               0,
                               40
                           ) ||
-                          userMessage.attachment?.name ||
+                          titleMessage?.attachment?.name ||
                           "New Chat",
 
                       updatedAt: Date.now(),
@@ -350,19 +421,14 @@ const ChatInput = ({
                       sessionId,
 
                       title:
-                          userMessage.content?.slice(
+                          titleMessage?.content?.slice(
                               0,
                               40
                           ) ||
-                          userMessage.attachment?.name ||
+                          titleMessage?.attachment?.name ||
                           "New Chat",
 
-                      messages: [
-                          userMessage,
-                          ...(aiMessage
-                              ? [aiMessage]
-                              : []),
-                      ],
+                      messages,
 
                       updatedAt: Date.now(),
 
@@ -394,35 +460,29 @@ const ChatInput = ({
         const prompt = message.trim();
 
         if (!prompt) return;
-
-        if (
-            sendingRef.current ||
-            generatingImage
-        ) {
-            return;
-        }
-
-        sendingRef.current = true;
-        setGeneratingImage(true);
+        const currentId = activeChatIdRef?.current || activeConversationRef.current || activeChatId;
+        const sessionId = currentId || getSessionId() || crypto.randomUUID();
+        if (isTyping || requestIdsByConversationRef.current.has(sessionId)) return;
+        const requestId = crypto.randomUUID();
+        requestIdsByConversationRef.current.set(sessionId, requestId);
+        const submittedEditVersion = messageEditVersionRef.current;
+        setChatLoading?.(sessionId, true);
+        setMessage("");
+        markActiveChat(sessionId);
 
         const userMessage = {
             id: crypto.randomUUID(),
             role: "user",
-            createdAt: Date.now(),
+            createdAt: currentTimestamp(),
             content: prompt,
         };
 
-        setMessages((prev) => [
-            ...prev,
-            userMessage,
-        ]);
-
-        setMessage("");
+        if (activeConversationRef.current === sessionId) {
+            setMessages((prev) => [...prev, userMessage]);
+        }
+        updateRecentChat(sessionId, userMessage);
 
         try {
-            const sessionId = getSessionId() || "";
-            markActiveChat(sessionId);
-
             const data = await generateImage({
                 prompt,
                 aspectRatio: imageAspectRatio,
@@ -439,24 +499,17 @@ const ChatInput = ({
             const aiMessage = {
                 id: crypto.randomUUID(),
                 role: "assistant",
-                createdAt: Date.now(),
+                createdAt: currentTimestamp(),
                 type: "image",
                 content: prompt,
                 imageUrl: data.image_url,
             };
 
-            setMessages((prev) => [
-                ...prev,
-                aiMessage,
-            ]);
-
-            if (typeof updateRecentChat === "function") {
-                updateRecentChat(
-                    sessionId,
-                    userMessage,
-                    aiMessage
-                );
+            if (activeConversationRef.current === sessionId) {
+                setMessages((prev) => [...prev, aiMessage]);
             }
+
+            updateRecentChat(sessionId, userMessage, aiMessage);
 
         } catch (error) {
             console.error(
@@ -466,21 +519,27 @@ const ChatInput = ({
                 error
             );
 
-            setMessages((prev) => [
-                ...prev,
-                {
-                    id: crypto.randomUUID(),
-                    role: "assistant",
-                    createdAt: Date.now(),
-                    content:
-                        "Sorry, I couldn't generate the image. Please try again.",
-                },
-            ]);
+            const errorMessage = {
+                id: crypto.randomUUID(),
+                role: "assistant",
+                createdAt: currentTimestamp(),
+                content: "Sorry, I couldn't generate the image. Please try again.",
+            };
+            if (activeConversationRef.current === sessionId) {
+                setMessages((prev) => [...prev, errorMessage]);
+            }
+            updateRecentChat(sessionId, null, errorMessage);
+            if (
+                activeConversationRef.current === sessionId &&
+                messageEditVersionRef.current === submittedEditVersion
+            ) setMessage(prompt);
 
         } finally {
-            setGeneratingImage(false);
-            sendingRef.current = false;
-            setImageMode(false);
+            if (requestIdsByConversationRef.current.get(sessionId) === requestId) {
+                requestIdsByConversationRef.current.delete(sessionId);
+                setChatLoading?.(sessionId, false);
+            }
+            if (activeConversationRef.current === sessionId) setImageMode(false);
         }
     };
 
@@ -502,20 +561,26 @@ const ChatInput = ({
       return;
     }
 
-    if (sendingRef.current || isTyping) {
+    const currentConversationId =
+      activeChatIdRef?.current || activeConversationRef.current || activeChatId;
+    let sessionId = currentConversationId || getSessionId() || crypto.randomUUID();
+    const requestConversationId = sessionId;
+    if (isTyping || requestIdsByConversationRef.current.has(requestConversationId)) {
       return;
     }
 
-    sendingRef.current = true;
+    const requestId = crypto.randomUUID();
+    requestIdsByConversationRef.current.set(requestConversationId, requestId);
+    const submittedEditVersion = messageEditVersionRef.current;
+    setMessage("");
 
-    setIsTyping(true);
+    setChatLoading?.(requestConversationId, true);
 
     let userMessageAdded = false;
     let userMessage = null;
 
     try {
 
-      let sessionId = getSessionId() || "";
       markActiveChat(sessionId);
 
       let attachment = null;
@@ -534,12 +599,15 @@ const ChatInput = ({
       userMessage = {
         id: crypto.randomUUID(),
         role: "user",
-        createdAt: Date.now(),
+        createdAt: currentTimestamp(),
         content: text,
         attachment,
       };
-      setMessages((prev) => [...prev, userMessage]);
+      if (activeConversationRef.current === sessionId) {
+        setMessages((prev) => [...prev, userMessage]);
+      }
       userMessageAdded = true;
+      updateRecentChat(sessionId, userMessage);
 
       // =================================================
       // UPLOAD FILE
@@ -547,7 +615,7 @@ const ChatInput = ({
 
       if (fileToSend) {
 
-        setUploading(true);
+        setConversationUploading(requestConversationId, true);
 
         const formData = new FormData();
 
@@ -584,8 +652,9 @@ const ChatInput = ({
 
         if (uploadData.session_id) {
           sessionId = uploadData.session_id;
-          localStorage.setItem("session_id", sessionId);
-          markActiveChat(sessionId);
+          if (activeConversationRef.current === requestConversationId) {
+            markActiveChat(sessionId);
+          }
         }
 
         if (uploadData.status !== "success") {
@@ -609,11 +678,14 @@ const ChatInput = ({
         };
 
         userMessage = { ...userMessage, attachment };
-        setMessages((prev) => prev.map((item) =>
-          item.id === userMessage.id ? userMessage : item
-        ));
+        if (activeConversationRef.current === sessionId) {
+          setMessages((prev) => prev.map((item) =>
+            item.id === userMessage.id ? userMessage : item
+          ));
+        }
+        updateRecentChat(sessionId, userMessage);
 
-        setUploading(false);
+        setConversationUploading(requestConversationId, false);
       }
 
       const data = fileToSend
@@ -626,29 +698,31 @@ const ChatInput = ({
           );
       voiceDraftRef.current = false;
 
-      setMessage("");
-      setSelectedFile(null);
-      setPreviewUrl(null);
-      setShowUploadMenu(false);
+      if (activeConversationRef.current === requestConversationId) {
+        setSelectedFile(null);
+        setFilePreview(null);
+        setShowUploadMenu(false);
+      }
 
       if (data?.session_id) {
         sessionId = data.session_id;
-        localStorage.setItem("session_id", sessionId);
+        if (activeConversationRef.current === requestConversationId) {
+          localStorage.setItem("session_id", sessionId);
+        }
       }
 
       const aiMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        createdAt: Date.now(),
+        createdAt: currentTimestamp(),
         content:
           data?.answer ||
           "Sorry, I couldn't generate a response.",
       };
 
-      setMessages((prev) => [
-        ...prev,
-        aiMessage,
-      ]);
+      if (activeConversationRef.current === requestConversationId) {
+        setMessages((prev) => [...prev, aiMessage]);
+      }
 
       updateRecentChat(
         sessionId,
@@ -661,33 +735,27 @@ const ChatInput = ({
         "Your response is ready."
       );
 
-      if (voiceModeRef.current && !voiceMuted && aiMessage.content && "speechSynthesis" in window) {
+      if (voiceModeRef.current && !voiceMuted && aiMessage.content && (typeof Audio === "function" || "speechSynthesis" in window)) {
         setVoiceStatus("speaking");
-        const spokenText = aiMessage.content
-          .replace(/```[\s\S]*?```/g, "Code omitted from speech.")
-          .replace(/`([^`]+)`/g, "$1")
-          .replace(/https?:\/\/\S+/g, "link")
-          .replace(/[#*_>|~]/g, " ")
-          .replace(/\s+/g, " ").trim();
-        const utterance = new SpeechSynthesisUtterance(spokenText);
-        const voices = window.speechSynthesis.getVoices();
-        const hindi = /[\u0900-\u097f]/.test(spokenText);
-        utterance.lang = hindi ? "hi-IN" : "en-US";
-        utterance.voice = voices.find((voice) => voice.lang.toLowerCase().startsWith(hindi ? "hi" : "en")) || null;
-        utterance.rate = 1;
-        utterance.onend = () => {
-          if (voiceModeRef.current && !voiceMuted) {
-            setVoiceStatus("listening");
-            toggleSpeechRecognition();
-          }
-        };
-        utterance.onerror = () => {
-          if (voiceModeRef.current) setVoiceStatus("error");
-        };
-        window.speechSynthesis.speak(utterance);
+        speakResponse(aiMessage.content, speechPreferences, {
+          onEnd: () => {
+            if (voiceModeRef.current && !voiceMuted) {
+              setVoiceStatus("listening");
+              toggleSpeechRecognition();
+            }
+          },
+          onError: (error) => {
+            console.error("Speech synthesis failed:", error);
+            if (voiceModeRef.current) deactivateVoiceMode();
+          },
+        });
       } else if (voiceModeRef.current) {
-        setVoiceStatus("listening");
-        if (!voiceMuted) toggleSpeechRecognition();
+        if (!voiceMuted) {
+          setVoiceStatus("listening");
+          toggleSpeechRecognition();
+        } else {
+          deactivateVoiceMode();
+        }
       }
 
     } catch (error) {
@@ -703,7 +771,7 @@ const ChatInput = ({
         const errorMessage = {
           id: crypto.randomUUID(),
           role: "assistant",
-          createdAt: Date.now(),
+          createdAt: currentTimestamp(),
           content:
             error.response?.data?.detail ||
             error.response?.data?.message ||
@@ -711,40 +779,46 @@ const ChatInput = ({
             "Sorry, something went wrong. Please try again.",
         };
 
-        setMessages((prev) => [
-          ...prev.filter((item) => item.id !== userMessage?.id),
-          errorMessage,
-        ]);
+        if (activeConversationRef.current === requestConversationId) {
+          setMessages((prev) => [...prev, errorMessage]);
+        }
+        updateRecentChat(sessionId, null, errorMessage);
       } else {
-        setMessages((prev) => [
-          ...prev,
-          {
+        const errorMessage = {
             id: crypto.randomUUID(),
             role: "assistant",
-            createdAt: Date.now(),
+            createdAt: currentTimestamp(),
             content:
               error.response?.data?.detail ||
               error.response?.data?.message ||
               error.message ||
               "Unable to process this file. Please try again.",
-          },
-        ]);
+          };
+        if (activeConversationRef.current === requestConversationId) {
+          setMessages((prev) => [...prev, errorMessage]);
+        }
+        updateRecentChat(sessionId, null, errorMessage);
       }
+      if (
+        activeConversationRef.current === requestConversationId &&
+        messageEditVersionRef.current === submittedEditVersion
+      ) {
+        setMessage(text);
+      }
+      if (voiceModeRef.current) deactivateVoiceMode();
 
     } finally {
-      setUploading(false);
-      setIsTyping(false);
-      sendingRef.current = false;
+      setConversationUploading(requestConversationId, false);
+      if (requestIdsByConversationRef.current.get(requestConversationId) === requestId) {
+        requestIdsByConversationRef.current.delete(requestConversationId);
+        setChatLoading?.(requestConversationId, false);
+      }
     }
   };
 
   const toggleVoiceMode = async () => {
     if (voiceModeRef.current) {
-      voiceModeRef.current = false;
-      setVoiceMode(false);
-      setVoiceStatus("idle");
-      window.speechSynthesis?.cancel();
-      stopVoiceRecording();
+      deactivateVoiceMode();
       return;
     }
     voiceModeRef.current = true;
@@ -766,8 +840,7 @@ const ChatInput = ({
           if (
               (message.trim() || selectedFile) &&
               !uploading &&
-              !isTyping &&
-              !sendingRef.current
+              !isTyping
           ) {
               handleSend();
           }
@@ -777,8 +850,7 @@ const ChatInput = ({
   const canSend =
     Boolean(message.trim() || selectedFile) &&
     !uploading &&
-    !isTyping &&
-    !sendingRef.current;
+    !isTyping;
 
   return (
     <>
@@ -899,8 +971,8 @@ const ChatInput = ({
               <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl border border-[#E5E0D8] bg-[#F3F1EC] px-3 py-2.5 text-[#1C1917] dark:border-[#36322E] dark:bg-[#242220] dark:text-[#F5F3EF]">
                 <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E6F2F0] text-[#0F766E] dark:bg-[#182C29] dark:text-[#5BB6AA] ${voiceStatus === "listening" || voiceStatus === "speaking" ? "animate-pulse" : ""}`}><AudioLines size={18} /></div>
                 <div className="min-w-0 flex-1"><p className="text-xs font-semibold">{voiceStatus === "thinking" ? "AXEL is thinking…" : voiceStatus === "speaking" ? "AXEL is speaking…" : voiceStatus === "error" ? "Voice mode needs attention" : isListening ? "Listening…" : "Voice mode paused"}</p><p className="truncate text-[11px] text-[#78716C] dark:text-[#9E9790]">{message || "Ask naturally; AXEL will respond aloud."}</p></div>
-                <button type="button" aria-label={voiceMuted ? "Resume voice" : "Mute voice"} title={voiceMuted ? "Resume voice" : "Mute voice"} onClick={() => { setVoiceMuted((muted) => !muted); if (!voiceMuted) { stopVoiceRecording(); window.speechSynthesis?.cancel(); } else if (voiceModeRef.current) toggleSpeechRecognition(); }} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]">{voiceMuted ? <Mic size={17} /> : <VolumeX size={17} />}</button>
-                <button type="button" aria-label="Stop speaking" title="Stop speaking" onClick={() => window.speechSynthesis?.cancel()} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]"><Square size={15} /></button>
+                <button type="button" aria-label={voiceMuted ? "Resume voice" : "Mute voice"} title={voiceMuted ? "Resume voice" : "Mute voice"} onClick={() => { setVoiceMuted((muted) => !muted); if (!voiceMuted) { stopVoiceRecording(); cancelSpeech(); } else if (voiceModeRef.current) toggleSpeechRecognition(); }} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]">{voiceMuted ? <Mic size={17} /> : <VolumeX size={17} />}</button>
+                <button type="button" aria-label="Stop speaking" title="Stop speaking" onClick={cancelSpeech} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]"><Square size={15} /></button>
                 <button type="button" aria-label="Exit voice mode" title="Exit voice mode" onClick={toggleVoiceMode} className="rounded-lg p-2 text-[#78716C] hover:bg-[#EAE6DF] dark:text-[#9E9790] dark:hover:bg-[#2B2825]"><CloseIcon size={17} /></button>
               </div>
             )}
@@ -960,7 +1032,10 @@ const ChatInput = ({
             <textarea
               rows={1}
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                messageEditVersionRef.current += 1;
+                setMessage(e.target.value);
+              }}
               onKeyDown={handleKeyDown}
               placeholder="Message AXEL..."
               className="min-h-[46px] max-h-32 w-full resize-none bg-transparent px-4.5 py-3 text-[15px] leading-relaxed text-[#1C1917] outline-none placeholder:text-[#A8A29E] dark:text-[#F5F3EF] dark:placeholder:text-[#78716C]"
@@ -1114,7 +1189,7 @@ const ChatInput = ({
 
                 <button
                   type="button"
-                  onClick={handleSend}
+                  onClick={() => handleSend()}
                   disabled={!canSend}
                   data-can-send={canSend}
                   aria-label="Send message"

@@ -1,5 +1,5 @@
 import ParticleBlob from "./ParticleBlob";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const Hero = () => {
 
@@ -173,10 +173,10 @@ const Hero = () => {
                             </button>
 
 
-                            {/* Documentation */}
+                            {/* How It Works */}
 
-                            <a
-                                href="#features"
+                            <Link
+                                to="/how-it-works"
                                 className="
                                     inline-flex
                                     items-center
@@ -203,7 +203,7 @@ const Hero = () => {
                                 "
                             >
                                 How It Works
-                            </a>
+                            </Link>
 
                         </div>
 
@@ -214,7 +214,7 @@ const Hero = () => {
 
                     <div
                         className="
-                            flex min-w-0 max-w-full overflow-hidden
+                            flex min-w-0 max-w-full
                             h-[380px]
                             w-full
                             items-center

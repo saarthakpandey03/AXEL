@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import WorkspaceLayout from "../layouts/WorkspaceLayout";
 import { useSettings } from "../context/SettingsContext";
@@ -121,16 +121,27 @@ const Workspace = () => {
     // =================================================
 
     const [activeChatId, setActiveChatId] = useState(getInitialActiveId);
+    const activeChatIdRef = useRef(activeChatId);
     const [chatGeneration, setChatGeneration] = useState(0);
     const [messages, setMessages] = useState(getInitialMessages);
+    const [loadingByChatId, setLoadingByChatId] = useState({});
+    const isTyping = Boolean(activeChatId && loadingByChatId[activeChatId]);
 
+    const changeActiveChatId = (chatId) => {
+        activeChatIdRef.current = chatId;
+        setActiveChatId(chatId);
+    };
 
-    // =================================================
-    // Typing State
-    // =================================================
-
-    const [isTyping, setIsTyping] =
-        useState(false);
+    const setChatLoading = (chatId, loading) => {
+        if (!chatId) return;
+        setLoadingByChatId((previous) => {
+            if (Boolean(previous[chatId]) === Boolean(loading)) return previous;
+            const next = { ...previous };
+            if (loading) next[chatId] = true;
+            else delete next[chatId];
+            return next;
+        });
+    };
 
 
     // =================================================
@@ -178,6 +189,15 @@ const Workspace = () => {
             }
 
         });
+
+    const saveMessagesForChat = (chatId, chatMessages) => {
+        if (!chatId) return;
+        setRecentChats((previous) => previous.map((chat) => (
+            chat.sessionId === chatId || chat.id === chatId
+                ? { ...chat, messages: chatMessages, updatedAt: Date.now() }
+                : chat
+        )));
+    };
 
 
     // =================================================
@@ -234,8 +254,7 @@ const Workspace = () => {
 
         setMessages([]);
 
-        setIsTyping(false);
-        setActiveChatId(null);
+        changeActiveChatId(null);
         setChatGeneration((generation) => generation + 1);
 
         localStorage.removeItem(
@@ -279,8 +298,6 @@ const Workspace = () => {
 
             isTyping={isTyping}
 
-            setIsTyping={setIsTyping}
-
             typingAnimation={typingAnimation}
 
             recentChats={recentChats}
@@ -291,7 +308,13 @@ const Workspace = () => {
 
             activeChatId={activeChatId}
 
-            setActiveChatId={setActiveChatId}
+            setActiveChatId={changeActiveChatId}
+
+            activeChatIdRef={activeChatIdRef}
+
+            setChatLoading={setChatLoading}
+
+            saveMessagesForChat={saveMessagesForChat}
 
             onDeleteChat={handleDeleteChat}
 

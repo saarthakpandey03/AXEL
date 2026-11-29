@@ -1,13 +1,18 @@
+import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
     Monitor,
     Moon,
+    Play,
+    Square,
     Sun,
+    Volume2,
 } from "lucide-react";
 
 import SettingRow from "./SettingRow";
 
 import { useSettings } from "../context/SettingsContext";
+import { cancelSpeech, speakResponse } from "../utils/speechSynthesis";
 
 
 const Toggle = ({ enabled, onChange, label }) => {
@@ -72,9 +77,71 @@ const SettingsPanel = ({ onBack }) => {
         saveHistory,
         setSaveHistory,
 
+        speechPreferences,
+        setSpeechPreferences,
+
         requestNotifications,
         clearHistory,
     } = useSettings();
+
+    const [voices, setVoices] = useState([]);
+    const [speechSupported] = useState(() =>
+        typeof window !== "undefined"
+        && Boolean(window.speechSynthesis)
+        && typeof window.SpeechSynthesisUtterance === "function"
+    );
+    const [voiceTestState, setVoiceTestState] = useState("idle");
+    const voiceTestRunRef = useRef(0);
+
+    useEffect(() => {
+        const synthesis = window.speechSynthesis;
+        if (!synthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+            return undefined;
+        }
+
+        const refreshVoices = () => {
+            setVoices(synthesis.getVoices().slice().sort((a, b) =>
+                a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)
+            ));
+        };
+        refreshVoices();
+        synthesis.addEventListener?.("voiceschanged", refreshVoices);
+        return () => synthesis.removeEventListener?.("voiceschanged", refreshVoices);
+    }, []);
+
+    const updateSpeechPreferences = (updates) => {
+        setSpeechPreferences((current) => ({ ...current, ...updates }));
+    };
+
+    const toggleVoiceTest = () => {
+        if (voiceTestState === "loading" || voiceTestState === "speaking") {
+            voiceTestRunRef.current += 1;
+            cancelSpeech();
+            setVoiceTestState("idle");
+            return;
+        }
+        if (!speechSupported) return;
+
+        const runId = ++voiceTestRunRef.current;
+        const sample = speechPreferences.language === "hi"
+            ? "नमस्ते! आज AXEL आपकी मदद के लिए तैयार है।"
+            : speechPreferences.language === "en"
+                ? "Hello. AXEL is ready to help."
+                : "नमस्ते! Hello, AXEL is ready to help.";
+        setVoiceTestState("loading");
+        speakResponse(sample, speechPreferences, {
+            onStart: () => {
+                if (voiceTestRunRef.current === runId) setVoiceTestState("speaking");
+            },
+            onEnd: () => {
+                if (voiceTestRunRef.current === runId) setVoiceTestState("done");
+            },
+            onError: (error) => {
+                console.error("Voice preview failed:", error);
+                if (voiceTestRunRef.current === runId) setVoiceTestState("error");
+            },
+        });
+    };
 
 
 
@@ -305,6 +372,122 @@ const SettingsPanel = ({ onBack }) => {
                             label="Auto scroll"
                         />
                     </SettingRow>
+
+                </section>
+
+
+                {/* ================= SPEECH ================= */}
+
+                <section className="mt-6">
+
+                    <h3 className="
+                        mb-2 px-2
+                        text-xs font-semibold
+                        uppercase tracking-wider
+                        text-[#78716C]
+                        dark:text-[#9E9790]
+                    ">
+                        Speech
+                    </h3>
+
+                    <div className="rounded-2xl border border-[#E5E0D8] bg-white p-4 dark:border-[#36322E] dark:bg-[#211F1D]">
+                        <p className="mb-4 text-sm text-[#78716C] dark:text-[#9E9790]">
+                            AXEL uses your browser and operating system voices. Auto chooses a voice for each sentence; mixed Hindi and English sentences stay together to avoid choppy mid-sentence voice changes.
+                        </p>
+
+                        {!speechSupported && (
+                            <p className="mb-4 rounded-xl bg-[#F3F1EC] px-3 py-2 text-sm text-[#78716C] dark:bg-[#2B2825] dark:text-[#C4BDB5]">
+                                Speech synthesis is not available in this browser.
+                            </p>
+                        )}
+
+                        <label className="mb-4 block">
+                            <span className="mb-1.5 block text-sm font-medium text-[#1C1917] dark:text-[#F5F3EF]">
+                                Preferred voice
+                            </span>
+                            <select
+                                value={speechPreferences.voiceURI}
+                                onChange={(event) => updateSpeechPreferences({ voiceURI: event.target.value })}
+                                disabled={!speechSupported}
+                                className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-2.5 text-sm text-[#1C1917] outline-none transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 disabled:opacity-50 dark:border-[#36322E] dark:bg-[#181716] dark:text-[#F5F3EF]"
+                            >
+                                <option value="">Automatic (recommended)</option>
+                                {voices.map((voice) => (
+                                    <option key={voice.voiceURI} value={voice.voiceURI}>
+                                        {voice.name} — {voice.lang}{voice.localService ? " · On device" : " · Network"}
+                                    </option>
+                                ))}
+                            </select>
+                            {voices.length === 0 && speechSupported && (
+                                <span className="mt-1.5 block text-xs text-[#78716C] dark:text-[#9E9790]">
+                                    Waiting for voices from the browser. Automatic selection will be used in the meantime.
+                                </span>
+                            )}
+                        </label>
+
+                        <label className="mb-5 block">
+                            <span className="mb-1.5 block text-sm font-medium text-[#1C1917] dark:text-[#F5F3EF]">
+                                Language preference
+                            </span>
+                            <select
+                                value={speechPreferences.language}
+                                onChange={(event) => updateSpeechPreferences({ language: event.target.value })}
+                                disabled={!speechSupported}
+                                className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] px-3 py-2.5 text-sm text-[#1C1917] outline-none transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 disabled:opacity-50 dark:border-[#36322E] dark:bg-[#181716] dark:text-[#F5F3EF]"
+                            >
+                                <option value="auto">Auto detect</option>
+                                <option value="hi">Hindi</option>
+                                <option value="en">English</option>
+                            </select>
+                        </label>
+
+                        <div className="space-y-4">
+                            {[
+                                { key: "rate", label: "Speaking speed", min: 0.8, max: 1.15, step: 0.01, display: `${Number(speechPreferences.rate).toFixed(2)}×` },
+                                { key: "pitch", label: "Pitch", min: 0.7, max: 1.2, step: 0.01, display: Number(speechPreferences.pitch).toFixed(2) },
+                                { key: "volume", label: "Volume", min: 0, max: 1, step: 0.01, display: `${Math.round(speechPreferences.volume * 100)}%` },
+                            ].map((setting) => (
+                                <label key={setting.key} className="block">
+                                    <span className="mb-1 flex items-center justify-between text-sm text-[#1C1917] dark:text-[#F5F3EF]">
+                                        <span>{setting.label}</span>
+                                        <span className="tabular-nums text-xs text-[#78716C] dark:text-[#9E9790]">{setting.display}</span>
+                                    </span>
+                                    <input
+                                        type="range"
+                                        min={setting.min}
+                                        max={setting.max}
+                                        step={setting.step}
+                                        value={speechPreferences[setting.key]}
+                                        onChange={(event) => updateSpeechPreferences({ [setting.key]: Number(event.target.value) })}
+                                        disabled={!speechSupported}
+                                        aria-label={setting.label}
+                                        className="h-2 w-full cursor-pointer accent-[#0F766E] disabled:opacity-50"
+                                    />
+                                </label>
+                            ))}
+                        </div>
+
+                        <div className="mt-5 flex flex-wrap items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={toggleVoiceTest}
+                                disabled={!speechSupported}
+                                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0D645D] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {voiceTestState === "loading" || voiceTestState === "speaking"
+                                    ? <Square size={15} />
+                                    : <Play size={16} />}
+                                {voiceTestState === "loading" || voiceTestState === "speaking" ? "Stop preview" : "Test voice"}
+                            </button>
+                            {voiceTestState === "done" && <span className="text-sm text-[#0F766E] dark:text-[#5EEAD4]">Preview complete</span>}
+                            {voiceTestState === "error" && <span role="alert" className="text-sm text-red-600 dark:text-red-400">The selected voice could not play.</span>}
+                        </div>
+
+                        <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#78716C] dark:text-[#9E9790]">
+                            <Volume2 size={15} className="mt-0.5 shrink-0" />
+                            Voice quality and available languages depend on the browser and installed system voices. One voice cannot guarantee perfect pronunciation of every mixed-language technical term; a neural speech service would be needed for more consistent code-switching.
+                        </p>
+                    </div>
 
                 </section>
 

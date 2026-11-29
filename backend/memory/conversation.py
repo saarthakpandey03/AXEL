@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from backend.core.session import (
     get_history,
     set_history,
@@ -34,7 +36,11 @@ async def add_message(
     ):
         history = []
 
-    message = {"role": role, "content": content}
+    message = {
+        "role": role,
+        "content": content,
+        "createdAt": datetime.now(timezone.utc),
+    }
     if attachment and role == "user":
         message["attachment"] = attachment
     history.append(message)

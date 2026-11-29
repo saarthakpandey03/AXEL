@@ -8,6 +8,9 @@ const ChatWindow = ({
     isTyping,
     setMessages,
     setIsTyping,
+    activeChatId,
+    activeChatIdRef,
+    saveMessagesForChat,
 }) => {
 
     const bottomRef = useRef(null);
@@ -62,6 +65,10 @@ const ChatWindow = ({
                                 messages={messages}
                                 setMessages={setMessages}
                                 setIsTyping={setIsTyping}
+                                isTyping={isTyping}
+                                activeChatId={activeChatId}
+                                activeChatIdRef={activeChatIdRef}
+                                saveMessagesForChat={saveMessagesForChat}
                             />
                         </div>
                     );

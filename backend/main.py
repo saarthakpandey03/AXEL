@@ -9,8 +9,8 @@ from fastapi import (
 )
 
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 import uuid
 import os
@@ -42,7 +42,9 @@ from backend.services.ingest import FileExtractionError
 # SCHEMAS
 # =========================================================
 
-from backend.schemas.chat import MessageRequest
+from backend.schemas.chat import MessageRequest, TTSRequest
+from backend.core.tts import synthesize_speech_bytes
+from backend.auth.security import verify_access_token
 
 
 # =========================================================
@@ -121,6 +123,7 @@ app.add_middleware(
     allow_origins=[
 
         "http://localhost:5173",
+        "http://127.0.0.1:5173",
 
         "https://axel-henna.vercel.app",
 
@@ -131,6 +134,8 @@ app.add_middleware(
     allow_methods=["*"],
 
     allow_headers=["*"],
+
+    expose_headers=["X-AXEL-Voice"],
 
 )
 
@@ -178,7 +183,6 @@ async def transcribe_audio(file: UploadFile = File(...)):
             file=(file.filename or "voice.webm", io.BytesIO(audio), file.content_type or "audio/webm"),
             model="whisper-large-v3-turbo",
             response_format="json",
-            prompt="Transcribe speech in its original language and script. Preserve Hindi in Devanagari and retain English-Hindi code-switching. Do not translate.",
         )
     except Exception as exc:
         logger.exception("Voice transcription request failed")
@@ -187,6 +191,53 @@ async def transcribe_audio(file: UploadFile = File(...)):
     if not text:
         raise HTTPException(status_code=422, detail="No speech could be recognized in the recording.")
     return {"text": text}
+
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def require_authenticated_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+):
+    if not credentials or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+        )
+    return verify_access_token(credentials.credentials)
+
+
+@app.post("/tts")
+async def text_to_speech(
+    data: TTSRequest,
+    _user: dict = Depends(require_authenticated_user),
+):
+    """Synthesize speech with Edge TTS using Indian male neural voices."""
+    text = (data.text or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Text is required for speech synthesis.")
+    if len(text) > 4000:
+        raise HTTPException(status_code=413, detail="Text is too long for a single synthesis request.")
+
+    language = data.language if data.language in {"auto", "en", "hi"} else "auto"
+
+    try:
+        audio_bytes, voice_id = await synthesize_speech_bytes(text, language=language)
+    except Exception as exc:
+        logger.exception("TTS synthesis request failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Speech synthesis is temporarily unavailable.",
+        ) from exc
+
+    return Response(
+        content=audio_bytes,
+        media_type="audio/mpeg",
+        headers={
+            "Cache-Control": "no-store",
+            "X-AXEL-Voice": voice_id,
+        },
+    )
 
 
 # =========================================================

@@ -172,7 +172,6 @@ html.dark .axel-primary-button {
 
 .axel-sidebar {
   background: var(--axel-sidebar) !important;
-  border-right: 1px solid var(--axel-border);
 }
 
 .axel-workspace-header {
@@ -288,6 +287,13 @@ html.dark .axel-send-button[data-can-send="true"] {
 
 .axel-chat-history-item.is-active .axel-chat-history-icon {
   color: var(--axel-primary) !important;
+}
+
+/* Keep chat actions discoverable on touch and compact layouts. */
+@media (max-width: 1024px), (hover: none), (pointer: coarse) {
+  .axel-chat-history-actions {
+    opacity: 1;
+  }
 }
 
 .axel-sidebar-header {

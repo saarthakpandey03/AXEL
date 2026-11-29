@@ -16,3 +16,8 @@ class MessageRequest(BaseModel):
     provider: str = "gemini"
     model: str | None = None
     voice_mode: bool = False
+
+
+class TTSRequest(BaseModel):
+    text: str
+    language: str = "auto"

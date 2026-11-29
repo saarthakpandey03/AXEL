@@ -5,7 +5,7 @@ import {
   X,
   LogOut,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import ThemeToggle from "../ThemeToggle";
 
 const Navbar = () => {
@@ -196,63 +196,26 @@ const Navbar = () => {
               lg:gap-10
             "
           >
-
-            <a
-              href="#features"
-              className="
-                text-[#44403C]
-                transition-colors
-                hover:text-[#0F766E]
-
-                dark:text-[#D4CECA]
-                dark:hover:text-[#14B8A6]
-              "
-            >
-              Features
-            </a>
-
-            <a
-              href="#workflow"
-              className="
-                text-[#44403C]
-                transition-colors
-                hover:text-[#0F766E]
-
-                dark:text-[#D4CECA]
-                dark:hover:text-[#14B8A6]
-              "
-            >
-              Docs
-            </a>
-
-            <a
-              href="#contact"
-              className="
-                text-[#44403C]
-                transition-colors
-                hover:text-[#0F766E]
-
-                dark:text-[#D4CECA]
-                dark:hover:text-[#14B8A6]
-              "
-            >
-              Contact
-            </a>
-
-            <a
-              href="#about"
-              className="
-                text-[#44403C]
-                transition-colors
-                hover:text-[#0F766E]
-
-                dark:text-[#D4CECA]
-                dark:hover:text-[#14B8A6]
-              "
-            >
-              About
-            </a>
-
+            {[
+              { label: "Features", to: "/features" },
+              { label: "Docs", to: "/docs" },
+              { label: "Contact", to: "/contact" },
+              { label: "About", to: "/about" },
+            ].map(({ label, to }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `transition-colors ${
+                    isActive
+                      ? "font-semibold text-[#0F766E] dark:text-[#14B8A6]"
+                      : "text-[#44403C] hover:text-[#0F766E] dark:text-[#D4CECA] dark:hover:text-[#14B8A6]"
+                  }`
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
           </div>
 
 
@@ -577,86 +540,27 @@ const Navbar = () => {
                 gap-1
               "
             >
-
-              <a
-                href="#features"
-                onClick={closeMobileMenu}
-                className="
-                  rounded-xl
-                  px-4
-                  py-2.5
-                  text-sm
-                  font-medium
-                  text-[#44403C]
-                  transition-colors
-                  hover:bg-[#F3F1EC]
-
-                  dark:text-[#D4CECA]
-                  dark:hover:bg-[#2B2825]
-                "
-              >
-                Features
-              </a>
-
-              <a
-                href="#workflow"
-                onClick={closeMobileMenu}
-                className="
-                  rounded-xl
-                  px-4
-                  py-2.5
-                  text-sm
-                  font-medium
-                  text-[#44403C]
-                  transition-colors
-                  hover:bg-[#F3F1EC]
-
-                  dark:text-[#D4CECA]
-                  dark:hover:bg-[#2B2825]
-                "
-              >
-                Docs
-              </a>
-
-              <a
-                href="#contact"
-                onClick={closeMobileMenu}
-                className="
-                  rounded-xl
-                  px-4
-                  py-2.5
-                  text-sm
-                  font-medium
-                  text-[#44403C]
-                  transition-colors
-                  hover:bg-[#F3F1EC]
-
-                  dark:text-[#D4CECA]
-                  dark:hover:bg-[#2B2825]
-                "
-              >
-                Contact
-              </a>
-
-              <a
-                href="#about"
-                onClick={closeMobileMenu}
-                className="
-                  rounded-xl
-                  px-4
-                  py-2.5
-                  text-sm
-                  font-medium
-                  text-[#44403C]
-                  transition-colors
-                  hover:bg-[#F3F1EC]
-
-                  dark:text-[#D4CECA]
-                  dark:hover:bg-[#2B2825]
-                "
-              >
-                About
-              </a>
+              {[
+                { label: "Features", to: "/features" },
+                { label: "Docs", to: "/docs" },
+                { label: "Contact", to: "/contact" },
+                { label: "About", to: "/about" },
+              ].map(({ label, to }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={closeMobileMenu}
+                  className={({ isActive }) =>
+                    `rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-[#E6F2F0] font-semibold text-[#0F766E] dark:bg-[#182C29] dark:text-[#14B8A6]"
+                        : "text-[#44403C] hover:bg-[#F3F1EC] dark:text-[#D4CECA] dark:hover:bg-[#2B2825]"
+                    }`
+                  }
+                >
+                  {label}
+                </NavLink>
+              ))}
 
 
               {/* MOBILE LOGIN */}

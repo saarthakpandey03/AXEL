@@ -27,17 +27,16 @@ const Sidebar = ({
                 axel-sidebar
                 bg-[#F3F1EC]
                 text-[#1C1917]
-                border-r
-                border-[#E5E0D8]
                 transition-all
                 duration-200
                 dark:bg-[#211F1D]
                 dark:text-[#F5F3EF]
-                dark:border-[#36322E]
                 ${
                     collapsed
                         ? "w-20"
-                        : "w-[260px]"
+                        : mobile
+                            ? "w-full"
+                            : "w-[260px]"
                 }
             `}
         >

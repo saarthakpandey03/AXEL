@@ -45,107 +45,53 @@ const SidebarHeader = ({
             dark:border-[#36322E]
         ">
 
-            {/* Logo + Hamburger */}
+            {/* Brand and sidebar toggle */}
 
             <div
-                className={`group relative mb-4 flex items-center ${
+                className={`mb-4 flex items-center ${
                     collapsed
                         ? "justify-center"
                         : "justify-between"
                 }`}
             >
-
-                {/* Logo */}
-
-                <div
-                    className={`
-                        flex
-                        items-center
-                        gap-2.5
-                        transition-all
-                        duration-200
-
-                        ${
-                            collapsed
-                                ? "group-hover:opacity-0"
-                                : "opacity-100"
-                        }
-                    `}
-                >
-
-                    <div className="axel-sidebar-logo
-                        flex
-                        h-9
-                        w-9
-                        shrink-0
-                        items-center
-                        justify-center
-                        rounded-xl
-                        bg-[#0F766E]
-                        text-white
-                        shadow-sm
-                        dark:bg-[#14B8A6]
-                        dark:text-[#181716]
-                    ">
-                        <Sparkles size={18} />
-                    </div>
-
-                    {!collapsed && (
+                {!collapsed && (
+                    <div className="flex items-center gap-2.5">
+                        <div className="axel-sidebar-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-sm dark:bg-[#14B8A6] dark:text-[#181716]">
+                            <Sparkles size={18} />
+                        </div>
                         <div>
-                            <h1 className="
-                                text-base
-                                font-bold
-                                tracking-tight
-                                text-[#1C1917]
-                                dark:text-[#F5F3EF]
-                            ">
+                            <h1 className="text-base font-bold tracking-tight text-[#1C1917] dark:text-[#F5F3EF]">
                                 AXEL
                             </h1>
-
-                            <p className="
-                                text-[11px]
-                                font-medium
-                                text-[#78716C]
-                                dark:text-[#9E9790]
-                            ">
+                            <p className="text-[11px] font-medium text-[#78716C] dark:text-[#9E9790]">
                                 AI Workspace
                             </p>
                         </div>
-                    )}
-
-                </div>
-
-
-                {/* Hamburger */}
+                    </div>
+                )}
 
                 <button
                     type="button"
-                    onClick={() =>
-                        setCollapsed(!collapsed)
-                    }
+                    onClick={() => setCollapsed((current) => !current)}
                     aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    aria-expanded={!collapsed}
                     className={`
-                        rounded-lg
-                        p-1.5
-                        text-[#78716C]
-                        transition-colors
-                        hover:bg-[#EAE6DF]
-                        hover:text-[#1C1917]
-
-                        dark:text-[#9E9790]
-                        dark:hover:bg-[#2B2825]
-                        dark:hover:text-[#F5F3EF]
-
-                        ${
-                            collapsed
-                                ? "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100"
-                                : "block"
+                        group/toggle flex h-9 w-9 items-center justify-center rounded-xl transition-colors
+                        ${collapsed
+                            ? "bg-[#0F766E] text-white shadow-sm hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
+                            : "text-[#78716C] hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
                         }
                     `}
                 >
-                    <PanelLeft size={18} />
+                    {collapsed ? (
+                        <>
+                            <Sparkles size={18} className="group-hover/toggle:hidden" />
+                            <PanelLeft size={18} className="hidden group-hover/toggle:block" />
+                        </>
+                    ) : (
+                        <PanelLeft size={18} />
+                    )}
                 </button>
-
             </div>
 
 

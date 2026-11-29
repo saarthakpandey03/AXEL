@@ -4,6 +4,16 @@ import Landing from "./pages/Landing.jsx";
 import Login from "./pages/SignIn.jsx";
 import Signup from "./pages/SignUp.jsx";
 import Workspace from "./pages/Workspace.jsx";
+import FeaturesPage from "./pages/FeaturesPage.jsx";
+import HowItWorksPage from "./pages/HowItWorksPage.jsx";
+import DocsPage from "./pages/DocsPage.jsx";
+import PricingPage from "./pages/PricingPage.jsx";
+import FaqPage from "./pages/FaqPage.jsx";
+import AboutPage from "./pages/AboutPage.jsx";
+import ContactPage from "./pages/ContactPage.jsx";
+import PrivacyPage from "./pages/PrivacyPage.jsx";
+import TermsPage from "./pages/TermsPage.jsx";
+import NotFound from "./pages/NotFound.jsx";
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem("token");
@@ -29,6 +39,15 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/features" element={<FeaturesPage />} />
+      <Route path="/how-it-works" element={<HowItWorksPage />} />
+      <Route path="/docs" element={<DocsPage />} />
+      <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/faq" element={<FaqPage />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
 
       <Route
         path="/signin"
@@ -57,7 +76,7 @@ function App() {
         }
       />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     MessageSquare,
     MoreHorizontal,
@@ -20,6 +20,20 @@ const SidebarHistory = ({
     const [openMenu, setOpenMenu] = useState(null);
     const [editingChat, setEditingChat] = useState(null);
     const [editTitle, setEditTitle] = useState("");
+    const historyRef = useRef(null);
+
+    useEffect(() => {
+        if (!openMenu) return undefined;
+
+        const closeOnOutsidePointer = (event) => {
+            if (!historyRef.current?.contains(event.target)) {
+                setOpenMenu(null);
+            }
+        };
+
+        document.addEventListener("pointerdown", closeOnOutsidePointer);
+        return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
+    }, [openMenu]);
 
 
     // =========================
@@ -181,7 +195,7 @@ const SidebarHistory = ({
                         ${
                             collapsed
                                 ? "justify-center p-2.5"
-                                : "gap-2.5 px-3 py-2.5 pr-9"
+                                : "gap-2.5 px-3 py-2.5 pr-12"
                         }
                     `}
                 >
@@ -244,7 +258,7 @@ const SidebarHistory = ({
 
                             ) : (
 
-                                <span className="truncate text-xs sm:text-sm">
+                                <span className="min-w-0 flex-1 truncate text-xs sm:text-sm">
                                     {chat.title}
                                 </span>
 
@@ -276,12 +290,18 @@ const SidebarHistory = ({
                         }}
                         aria-label="Chat options"
                         className="
+                            axel-chat-history-actions
                             absolute
-                            right-1.5
+                            right-0.5
                             top-1/2
                             -translate-y-1/2
+                            flex
+                            h-11
+                            w-11
+                            items-center
+                            justify-center
+                            touch-manipulation
                             rounded-lg
-                            p-1.5
                             text-[#78716C]
                             opacity-0
                             transition-all
@@ -293,7 +313,7 @@ const SidebarHistory = ({
                             dark:hover:text-[#F5F3EF]
                         "
                     >
-                        <MoreHorizontal size={16} />
+                        <MoreHorizontal size={18} />
                     </button>
 
                 )}
@@ -437,6 +457,7 @@ const SidebarHistory = ({
     return (
 
         <div
+            ref={historyRef}
             className="
                 flex-1
                 overflow-y-auto

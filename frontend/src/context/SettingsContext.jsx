@@ -4,6 +4,7 @@ import {
     useEffect,
     useState,
 } from "react";
+import { DEFAULT_SPEECH_PREFERENCES } from "../utils/speechSynthesis";
 
 const SettingsContext = createContext(null);
 
@@ -46,6 +47,22 @@ export const SettingsProvider = ({ children }) => {
     const [saveHistory, setSaveHistory] = useState(() =>
         getStoredBoolean("axel_save_history", true)
     );
+
+    const [speechPreferences, setSpeechPreferences] = useState(() => {
+        try {
+            const stored = JSON.parse(localStorage.getItem("axel_speech_preferences") || "{}");
+            return {
+                ...DEFAULT_SPEECH_PREFERENCES,
+                voiceURI: typeof stored.voiceURI === "string" ? stored.voiceURI : DEFAULT_SPEECH_PREFERENCES.voiceURI,
+                language: ["auto", "hi", "en"].includes(stored.language) ? stored.language : DEFAULT_SPEECH_PREFERENCES.language,
+                rate: typeof stored.rate === "number" && Number.isFinite(stored.rate) ? Math.min(1.15, Math.max(0.8, stored.rate)) : DEFAULT_SPEECH_PREFERENCES.rate,
+                pitch: typeof stored.pitch === "number" && Number.isFinite(stored.pitch) ? Math.min(1.2, Math.max(0.7, stored.pitch)) : DEFAULT_SPEECH_PREFERENCES.pitch,
+                volume: typeof stored.volume === "number" && Number.isFinite(stored.volume) ? Math.min(1, Math.max(0, stored.volume)) : DEFAULT_SPEECH_PREFERENCES.volume,
+            };
+        } catch {
+            return DEFAULT_SPEECH_PREFERENCES;
+        }
+    });
 
 
     /* ================= THEME ================= */
@@ -116,6 +133,14 @@ export const SettingsProvider = ({ children }) => {
             String(saveHistory)
         );
     }, [saveHistory]);
+
+
+    useEffect(() => {
+        localStorage.setItem(
+            "axel_speech_preferences",
+            JSON.stringify(speechPreferences)
+        );
+    }, [speechPreferences]);
 
 
     /* ================= NOTIFICATIONS ================= */
@@ -240,6 +265,9 @@ export const SettingsProvider = ({ children }) => {
 
                 saveHistory,
                 setSaveHistory,
+
+                speechPreferences,
+                setSpeechPreferences,
 
                 requestNotifications,
                 notify,

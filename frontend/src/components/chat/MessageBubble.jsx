@@ -29,6 +29,10 @@ const MessageBubble = ({
     message,
     messages,
     setIsTyping,
+    isTyping,
+    activeChatId,
+    activeChatIdRef,
+    saveMessagesForChat,
 }) => {
 
     const isUser = message.role === "user";
@@ -83,7 +87,10 @@ const MessageBubble = ({
         const updatedText =
             editText.trim();
 
-        if (!updatedText) return;
+        if (!updatedText || isTyping) return;
+
+        const requestConversationId = activeChatIdRef?.current ?? activeChatId;
+        if (!requestConversationId) return;
 
 
         const messageIndex =
@@ -106,7 +113,10 @@ const MessageBubble = ({
 
 
         // Show updated user message
-        setMessages(updatedMessages);
+        if (activeChatIdRef?.current === requestConversationId) {
+            setMessages(updatedMessages);
+        }
+        saveMessagesForChat?.(requestConversationId, updatedMessages);
 
         setEditing(false);
 
@@ -135,11 +145,11 @@ const MessageBubble = ({
                     "No response received.",
             };
 
-
-            setMessages((prev) => [
-                ...prev,
-                aiMessage,
-            ]);
+            const completedMessages = [...updatedMessages, aiMessage];
+            if (activeChatIdRef?.current === requestConversationId) {
+                setMessages(completedMessages);
+            }
+            saveMessagesForChat?.(requestConversationId, completedMessages);
 
 
         } catch (error) {
@@ -148,6 +158,18 @@ const MessageBubble = ({
                 "AI Update Error:",
                 error
             );
+
+            const errorMessage = {
+                id: crypto.randomUUID(),
+                role: "assistant",
+                createdAt: Date.now(),
+                content: error.message || "The updated response could not be generated.",
+            };
+            const failedMessages = [...updatedMessages, errorMessage];
+            if (activeChatIdRef?.current === requestConversationId) {
+                setMessages(failedMessages);
+            }
+            saveMessagesForChat?.(requestConversationId, failedMessages);
 
         } finally {
 

@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
-import { FaGithub } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { ArrowRight, BookOpen } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 const CTA = () => {
   const navigate = useNavigate();
@@ -61,17 +60,13 @@ const CTA = () => {
             <ArrowRight size={18} className="transition-transform duration-200 group-hover:translate-x-1" />
           </motion.button>
 
-          <motion.a
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.98 }}
-            href="https://github.com"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            to="/docs"
             className="flex items-center gap-2.5 rounded-full border border-[#E5E0D8] bg-white px-8 py-3.5 text-base font-semibold text-[#1C1917] shadow-sm transition-all duration-200 hover:bg-[#EAE6DF] dark:border-[#36322E] dark:bg-[#242220] dark:text-[#F5F3EF] dark:hover:bg-[#2B2825]"
           >
-            <FaGithub size={18} />
-            GitHub
-          </motion.a>
+            <BookOpen size={18} />
+            Read Docs
+          </Link>
         </div>
 
         <div className="mt-16 grid grid-cols-2 gap-6 border-t border-[#E5E0D8] pt-12 dark:border-[#36322E] md:grid-cols-4">

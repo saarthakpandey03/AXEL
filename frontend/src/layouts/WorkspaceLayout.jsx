@@ -14,13 +14,15 @@ const WorkspaceLayout = ({
   messages,
   setMessages,
   isTyping,
-  setIsTyping,
+  setChatLoading,
+  saveMessagesForChat,
   typingAnimation,
   recentChats,
   setRecentChats,
   onNewChat,
   activeChatId,
   setActiveChatId,
+  activeChatIdRef,
   onDeleteChat,
   chatGeneration,
 }) => {
@@ -96,7 +98,7 @@ const WorkspaceLayout = ({
           DESKTOP SIDEBAR
       ================================================= */}
 
-      <div className="hidden h-full lg:flex">
+      <div className="hidden h-full shrink-0 lg:flex">
         <Sidebar
           collapsed={sidebarCollapsed}
           setCollapsed={setSidebarCollapsed}
@@ -138,7 +140,7 @@ const WorkspaceLayout = ({
               inset-y-0
               left-0
               z-[70]
-              w-[min(86vw,310px)]
+              w-[min(86vw,260px)]
               border-r
               border-[#E5E0D8]
               bg-[#F3F1EC] text-[#1C1917]
@@ -276,27 +278,29 @@ const WorkspaceLayout = ({
             AXEL
           </span>
 
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            aria-label="Go to home"
-            title="Home"
-            className="ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#78716C] transition-colors hover:bg-[#F3F1EC] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
-          >
-            <Home size={18} />
-          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              aria-label="Go to home"
+              title="Home"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#78716C] transition-colors hover:bg-[#F3F1EC] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
+            >
+              <Home size={18} />
+            </button>
 
-          <ThemeToggle className="ml-auto" />
+            <ThemeToggle />
 
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Settings"
-            title="Settings"
-            className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#78716C] transition-colors hover:bg-[#F3F1EC] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
-          >
-            <MessageCircleDashed size={18} />
-          </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Settings"
+              title="Settings"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#78716C] transition-colors hover:bg-[#F3F1EC] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"
+            >
+              <MessageCircleDashed size={18} />
+            </button>
+          </div>
         </div>
 
         {/* =================================================
@@ -329,7 +333,10 @@ const WorkspaceLayout = ({
               messages={messages}
               isTyping={isTyping}
               setMessages={setMessages}
-              setIsTyping={setIsTyping}
+              setIsTyping={(loading) => setChatLoading(activeChatId, loading)}
+              activeChatId={activeChatId}
+              activeChatIdRef={activeChatIdRef}
+              saveMessagesForChat={saveMessagesForChat}
             />
           )}
 
@@ -337,11 +344,13 @@ const WorkspaceLayout = ({
           <div className="w-full shrink-0">
             <ChatInput
               key={chatGeneration}
+              activeChatId={activeChatId}
+              activeChatIdRef={activeChatIdRef}
+              chatGeneration={chatGeneration}
               setActiveChatId={setActiveChatId}
+              setChatLoading={setChatLoading}
               setMessages={setMessages}
               isTyping={isTyping}
-              setIsTyping={setIsTyping}
-              recentChats={recentChats}
               setRecentChats={setRecentChats}
               typingAnimation={typingAnimation}
             />
