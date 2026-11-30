@@ -7,6 +7,7 @@ import chromadb
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from backend.core.provider_keys import create_gemini_client
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,7 @@ def get_collection(
 def create_embeddings(
     texts: list[str],
     task_type: str = "RETRIEVAL_DOCUMENT",
+    api_key: str | None = None,
 ):
 
     if not texts:
@@ -107,7 +109,7 @@ def create_embeddings(
         return []
 
 
-    client = get_gemini_client()
+    client = create_gemini_client(api_key) if api_key else get_gemini_client()
 
 
     print(
@@ -116,17 +118,18 @@ def create_embeddings(
     )
 
 
-    response = client.models.embed_content(
-
-        model=EMBEDDING_MODEL,
-
-        contents=texts,
-        config=types.EmbedContentConfig(
-            task_type=task_type,
-            output_dimensionality=EMBEDDING_DIMENSION,
-        ),
-
-    )
+    try:
+        response = client.models.embed_content(
+            model=EMBEDDING_MODEL,
+            contents=texts,
+            config=types.EmbedContentConfig(
+                task_type=task_type,
+                output_dimensionality=EMBEDDING_DIMENSION,
+            ),
+        )
+    finally:
+        if api_key:
+            client.close()
 
 
     embeddings = []
@@ -162,6 +165,7 @@ def create_vector_db(
     session_id: str = "",
     filename: str = "",
     file_type: str = "",
+    gemini_api_key: str | None = None,
 ):
 
     if not chunks:
@@ -202,7 +206,8 @@ def create_vector_db(
     # =====================================================
 
     embeddings = create_embeddings(
-        chunks
+        chunks,
+        api_key=gemini_api_key,
     )
 
 
@@ -319,7 +324,8 @@ def search_all(
     model=None,
     collections: list = None,
     session_id: str = "",
-    n_results: int = 3
+    n_results: int = 3,
+    gemini_api_key: str | None = None,
 ):
 
     if not collections:
@@ -344,6 +350,7 @@ def search_all(
     query_embeddings = create_embeddings(
         [query],
         task_type="RETRIEVAL_QUERY",
+        api_key=gemini_api_key,
     )
 
 

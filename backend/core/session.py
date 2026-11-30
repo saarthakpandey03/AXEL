@@ -61,6 +61,10 @@ async def create_session(
         "active_collection": None,
         "loaded_collections": [],
         "history": [],
+        "usage": {
+            "gemini": {"free_limit": 10, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
+            "groq": {"free_limit": 10, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
+        },
     }
 
     await sessions_collection.insert_one(

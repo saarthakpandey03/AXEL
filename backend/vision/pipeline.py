@@ -11,6 +11,7 @@ async def process_image(
     provider: str = "gemini",
     model: str | None = None,
     instruction: str = "Describe this image.",
+    provider_keys: dict | None = None,
 ):
 
     print("\n========== IMAGE PIPELINE ==========")
@@ -71,6 +72,7 @@ async def process_image(
             provider=provider,
             model=model,
             instruction=instruction,
+            provider_keys=provider_keys,
         )
         print(f"[VISION] Analysis completed | response_characters={len(caption or '')}")
     except Exception:

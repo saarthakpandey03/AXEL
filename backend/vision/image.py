@@ -6,6 +6,7 @@ async def load(
     provider: str = "gemini",
     model: str | None = None,
     instruction: str = "Describe this image.",
+    provider_keys: dict | None = None,
 ):
     """
     Load an image and return text
@@ -17,4 +18,5 @@ async def load(
         provider=provider,
         model=model,
         instruction=instruction,
+        provider_keys=provider_keys,
     )

@@ -75,7 +75,8 @@ export const sendMessage = async (
     message,
     provider = "gemini",
     model = null,
-    voiceMode = false
+    voiceMode = false,
+    requestId = crypto.randomUUID(),
 ) => {
 
     const sessionId =
@@ -94,6 +95,7 @@ export const sendMessage = async (
             headers: sessionId
                 ? {
                     "X-Session-ID": sessionId,
+                    "X-Request-ID": requestId,
                 }
                 : {},
         }

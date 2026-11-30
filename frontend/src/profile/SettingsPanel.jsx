@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import SettingRow from "./SettingRow";
+import ProviderKeysSettings from "./ProviderKeysSettings";
 
 import { useSettings } from "../context/SettingsContext";
 import { cancelSpeech, speakResponse } from "../utils/speechSynthesis";
@@ -374,6 +375,9 @@ const SettingsPanel = ({ onBack }) => {
                     </SettingRow>
 
                 </section>
+
+
+                <ProviderKeysSettings />
 
 
                 {/* ================= SPEECH ================= */}

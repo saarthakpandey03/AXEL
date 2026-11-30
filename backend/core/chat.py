@@ -6,9 +6,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-from openai import OpenAI
 
 from backend.memory.conversation import (
     add_message,
@@ -18,6 +15,12 @@ from backend.core.session import get_loaded_collections
 from backend.core.rag import ask_question
 from backend.core.provider_fallback import generate_with_gemini_fallback
 from backend.core.voice_models import generate_voice_gemini
+from backend.core.provider_keys import (
+    create_gemini_client,
+    create_groq_client,
+    resolve_provider_keys,
+    safe_provider_error,
+)
 
 
 # =========================================================
@@ -25,49 +28,6 @@ from backend.core.voice_models import generate_voice_gemini
 # =========================================================
 
 load_dotenv()
-
-
-# =========================================================
-# API KEYS
-# =========================================================
-
-gemini_api_key = os.getenv("GEMINI_API_KEY")
-groq_api_key = os.getenv("GROQ_API_KEY")
-
-
-if not gemini_api_key:
-    print("[WARNING] GEMINI_API_KEY is not configured.")
-
-
-if not groq_api_key:
-    print("[WARNING] GROQ_API_KEY is not configured.")
-
-
-# =========================================================
-# API CLIENTS
-# =========================================================
-
-gemini_client = None
-groq_client = None
-
-
-if gemini_api_key:
-
-    gemini_client = genai.Client(
-        api_key=gemini_api_key,
-        http_options=types.HttpOptions(
-            timeout=90_000,
-            retry_options=types.HttpRetryOptions(attempts=1),
-        ),
-    )
-
-
-if groq_api_key:
-
-    groq_client = OpenAI(
-        api_key=groq_api_key,
-        base_url="https://api.groq.com/openai/v1"
-    )
 
 
 # =========================================================
@@ -126,6 +86,8 @@ async def chat(
     model: str | None = None,
     attachment: dict | None = None,
     voice_mode: bool = False,
+    user_id: str | None = None,
+    provider_keys: dict | None = None,
 ):
 
     provider = provider.lower().strip()
@@ -155,6 +117,15 @@ async def chat(
             f"Unsupported provider: {provider}"
         )
 
+    if provider_keys is None:
+        if user_id:
+            provider_keys = await resolve_provider_keys(user_id)
+        else:
+            provider_keys = {
+                "gemini": {"api_key": os.getenv("GEMINI_API_KEY"), "personal": False},
+                "groq": {"api_key": os.getenv("GROQ_API_KEY"), "personal": False},
+            }
+
     # Use the existing RAG path whenever this session has indexed sources.
     # This also lets a document instruction use the document just uploaded.
     if await get_loaded_collections(session_id):
@@ -165,6 +136,8 @@ async def chat(
             model=model,
             attachment=attachment,
             voice_mode=voice_mode,
+            user_id=user_id,
+            provider_keys=provider_keys,
         )
 
 
@@ -201,12 +174,14 @@ async def chat(
 
 
     selected_model = model or DEFAULT_MODELS[provider]
-    if provider == "gemini" and gemini_client is None:
-        raise RuntimeError("GEMINI_API_KEY is not configured.")
-    if provider == "groq" and groq_client is None:
-        raise RuntimeError("GROQ_API_KEY is not configured.")
+    gemini_api_key = (provider_keys.get("gemini") or {}).get("api_key")
+    groq_api_key = (provider_keys.get("groq") or {}).get("api_key")
+    gemini_client = create_gemini_client(gemini_api_key) if gemini_api_key else None
+    groq_client = create_groq_client(groq_api_key) if groq_api_key else None
 
     async def call_gemini():
+        if not gemini_client:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
         started = time.monotonic()
         print(f"[AXEL] Gemini request started | model={selected_model}")
         response = await asyncio.to_thread(
@@ -225,6 +200,8 @@ async def chat(
         return answer
 
     async def call_voice_gemini(voice_model):
+        if not gemini_client:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
         response = await asyncio.to_thread(
             gemini_client.models.generate_content,
             model=voice_model,
@@ -236,6 +213,8 @@ async def chat(
         return answer
 
     async def call_groq(groq_model):
+        if not groq_client:
+            raise RuntimeError("GROQ_API_KEY is not configured.")
         response = await asyncio.to_thread(
             groq_client.chat.completions.create,
             model=groq_model,
@@ -249,17 +228,35 @@ async def chat(
             raise RuntimeError("Groq returned an empty response.")
         return answer
 
-    if voice_mode and provider == "gemini":
-        answer, _actual_model = await generate_voice_gemini(call_voice_gemini)
-    else:
-        answer, _final_provider = await generate_with_gemini_fallback(
-        primary_provider=provider,
-        primary_model=selected_model,
-        gemini_call=call_gemini,
-        groq_call=call_groq,
-        groq_model=DEFAULT_MODELS["groq"],
-        secrets=(gemini_api_key or "", groq_api_key or ""),
-        )
+    try:
+        if voice_mode and provider == "gemini":
+            try:
+                answer, _actual_model = await generate_voice_gemini(call_voice_gemini)
+            except Exception as error:
+                if (provider_keys.get("gemini") or {}).get("personal"):
+                    raise safe_provider_error("gemini", error) from None
+                raise
+        elif (provider_keys.get(provider) or {}).get("personal"):
+            # Personal keys are authoritative: a failure is surfaced to the
+            # user rather than routed through a developer key or other provider.
+            try:
+                answer = await (call_gemini() if provider == "gemini" else call_groq(selected_model))
+            except Exception as error:
+                raise safe_provider_error(provider, error) from None
+        else:
+            answer, _final_provider = await generate_with_gemini_fallback(
+                primary_provider=provider,
+                primary_model=selected_model,
+                gemini_call=call_gemini,
+                groq_call=call_groq,
+                groq_model=DEFAULT_MODELS["groq"],
+                secrets=(gemini_api_key or "", groq_api_key or ""),
+            )
+    finally:
+        if gemini_client:
+            gemini_client.close()
+        if groq_client:
+            groq_client.close()
 
 
     # =====================================================

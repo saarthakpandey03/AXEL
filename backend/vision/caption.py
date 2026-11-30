@@ -6,43 +6,15 @@ import io
 import logging
 import os
 
-from dotenv import load_dotenv
-from google import genai
-from openai import OpenAI
 from PIL import Image
 
 from backend.core.provider_fallback import generate_with_gemini_fallback
+from backend.core.provider_keys import create_gemini_client, create_groq_client, safe_provider_error
 
 logger = logging.getLogger(__name__)
 
-load_dotenv()
-
 VISION_GROQ_MODEL = "qwen/qwen3.8-27b"
 SYSTEM_PROMPT = """You are AXEL Vision. Answer the user's request about the attached image. Describe only details supported by the image. Read visible text accurately, explain diagrams or charts when requested, and state when something is unclear."""
-
-_gemini_client = None
-_groq_client = None
-
-
-def _get_gemini_client():
-    global _gemini_client
-    if _gemini_client is None:
-        key = os.getenv("GEMINI_API_KEY")
-        if not key:
-            raise RuntimeError("GEMINI_API_KEY is not configured.")
-        _gemini_client = genai.Client(api_key=key)
-    return _gemini_client
-
-
-def _get_groq_client():
-    global _groq_client
-    if _groq_client is None:
-        key = os.getenv("GROQ_API_KEY")
-        if not key:
-            raise RuntimeError("GROQ_API_KEY is not configured.")
-        _groq_client = OpenAI(api_key=key, base_url="https://api.groq.com/openai/v1")
-    return _groq_client
-
 
 def _image_bytes(image_path: str):
     try:
@@ -69,17 +41,27 @@ async def generate_caption(
     provider: str = "gemini",
     model: str | None = None,
     instruction: str = "Describe this image.",
+    provider_keys: dict | None = None,
 ):
     provider = provider.lower().strip()
     image_data, mime_type = await asyncio.to_thread(_image_bytes, image_path)
     prompt = f"{SYSTEM_PROMPT}\n\nUser request: {instruction.strip() or 'Describe this image.'}"
-    gemini_key = os.getenv("GEMINI_API_KEY", "")
-    groq_key = os.getenv("GROQ_API_KEY", "")
+    provider_keys = provider_keys or {
+        "gemini": {"api_key": os.getenv("GEMINI_API_KEY"), "personal": False},
+        "groq": {"api_key": os.getenv("GROQ_API_KEY"), "personal": False},
+    }
+    gemini_entry = provider_keys.get("gemini") or {}
+    groq_entry = provider_keys.get("groq") or {}
+    gemini_key = gemini_entry.get("api_key") or ""
+    groq_key = groq_entry.get("api_key") or ""
+    gemini_client = create_gemini_client(gemini_key) if gemini_key else None
+    groq_client = create_groq_client(groq_key) if groq_key else None
 
     async def call_gemini():
-        client = _get_gemini_client()
+        if not gemini_client:
+            raise RuntimeError("Gemini API key is not configured.")
         response = await asyncio.to_thread(
-            client.models.generate_content,
+            gemini_client.models.generate_content,
             model=model or "gemini-3.5-flash",
             contents=[prompt, {"inline_data": {"mime_type": mime_type, "data": image_data}}],
         )
@@ -89,10 +71,11 @@ async def generate_caption(
         return answer
 
     async def call_groq(groq_model: str):
-        client = _get_groq_client()
+        if not groq_client:
+            raise RuntimeError("Groq API key is not configured.")
         data_url = f"data:{mime_type};base64,{base64.b64encode(image_data).decode('ascii')}"
         response = await asyncio.to_thread(
-            client.chat.completions.create,
+            groq_client.chat.completions.create,
             model=groq_model,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -118,12 +101,24 @@ async def generate_caption(
                 model,
             )
         primary_model = VISION_GROQ_MODEL
-    result, _provider = await generate_with_gemini_fallback(
-        primary_provider=provider,
-        primary_model=primary_model,
-        gemini_call=call_gemini,
-        groq_call=call_groq,
-        groq_model=VISION_GROQ_MODEL,
-        secrets=(gemini_key, groq_key),
-    )
-    return result
+    try:
+        if (provider_keys.get(provider) or {}).get("personal"):
+            try:
+                result = await (call_gemini() if provider == "gemini" else call_groq(primary_model))
+            except Exception as error:
+                raise safe_provider_error(provider, error) from None
+        else:
+            result, _provider = await generate_with_gemini_fallback(
+                primary_provider=provider,
+                primary_model=primary_model,
+                gemini_call=call_gemini,
+                groq_call=call_groq,
+                groq_model=VISION_GROQ_MODEL,
+                secrets=(gemini_key, groq_key),
+            )
+        return result
+    finally:
+        if gemini_client:
+            gemini_client.close()
+        if groq_client:
+            groq_client.close()

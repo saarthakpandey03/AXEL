@@ -23,6 +23,7 @@ from backend.memory.conversation import (
 )
 from backend.core.provider_fallback import generate_with_gemini_fallback
 from backend.core.voice_models import generate_voice_gemini
+from backend.core.provider_keys import create_gemini_client, create_groq_client, safe_provider_error
 from backend.database.vectorDB import EmbeddingMigrationRequiredError
 
 
@@ -152,6 +153,7 @@ def index_document(
     session_id: str,
     filename: str = "",
     file_type: str = "",
+    gemini_api_key: str | None = None,
 ):
 
     if not text or not text.strip():
@@ -202,6 +204,7 @@ def index_document(
         session_id=session_id,
         filename=filename,
         file_type=file_type,
+        gemini_api_key=gemini_api_key,
     )
 
 
@@ -294,6 +297,8 @@ async def ask_question(
     model: str | None = None,
     attachment: dict | None = None,
     voice_mode: bool = False,
+    user_id: str | None = None,
+    provider_keys: dict | None = None,
 ):
 
     provider = (
@@ -315,6 +320,16 @@ async def ask_question(
         raise ValueError(
             f"Unsupported provider: {provider}"
         )
+
+    if provider_keys is None:
+        if user_id:
+            from backend.core.provider_keys import resolve_provider_keys
+            provider_keys = await resolve_provider_keys(user_id)
+        else:
+            provider_keys = {
+                "gemini": {"api_key": os.getenv("GEMINI_API_KEY"), "personal": False},
+                "groq": {"api_key": os.getenv("GROQ_API_KEY"), "personal": False},
+            }
 
 
     # =====================================================
@@ -363,6 +378,7 @@ async def ask_question(
             query=question,
             collections=loaded_collections,
             session_id=session_id,
+            gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
     except EmbeddingMigrationRequiredError as error:
         return str(error)
@@ -412,33 +428,79 @@ async def ask_question(
     # =====================================================
 
     selected_model = model or DEFAULT_MODELS[provider]
+    gemini_key = (provider_keys.get("gemini") or {}).get("api_key")
+    groq_key = (provider_keys.get("groq") or {}).get("api_key")
+    gemini_client = create_gemini_client(gemini_key) if gemini_key else None
+    groq_client = create_groq_client(groq_key) if groq_key else None
 
     async def call_gemini():
-        return await asyncio.to_thread(
-            generate_with_gemini, prompt=final_prompt, model=selected_model
+        if not gemini_client:
+            raise RuntimeError("Gemini API key is not configured.")
+        response = await asyncio.to_thread(
+            gemini_client.models.generate_content,
+            model=selected_model,
+            contents=final_prompt,
         )
+        answer = (getattr(response, "text", None) or "").strip()
+        if not answer:
+            raise RuntimeError("Gemini returned an empty response.")
+        return answer
 
     async def call_groq(groq_model):
-        return await asyncio.to_thread(
-            generate_with_groq, prompt=final_prompt, model=groq_model
+        if not groq_client:
+            raise RuntimeError("Groq API key is not configured.")
+        response = await asyncio.to_thread(
+            groq_client.chat.completions.create,
+            model=groq_model,
+            messages=[{"role": "user", "content": final_prompt}],
         )
+        answer = (response.choices[0].message.content or "").strip()
+        if not answer:
+            raise RuntimeError("Groq returned an empty response.")
+        return answer
 
     async def call_voice_gemini(voice_model):
-        return await asyncio.to_thread(
-            generate_with_gemini, prompt=final_prompt, model=voice_model
+        if not gemini_client:
+            raise RuntimeError("Gemini API key is not configured.")
+        response = await asyncio.to_thread(
+            gemini_client.models.generate_content,
+            model=voice_model,
+            contents=final_prompt,
         )
+        answer = (getattr(response, "text", None) or "").strip()
+        if not answer:
+            raise RuntimeError("Gemini returned an empty response.")
+        return answer
 
-    if voice_mode and provider == "gemini":
-        response, _actual_model = await generate_voice_gemini(call_voice_gemini)
-    else:
-        response, _final_provider = await generate_with_gemini_fallback(
-        primary_provider=provider,
-        primary_model=selected_model,
-        gemini_call=call_gemini,
-        groq_call=call_groq,
-        groq_model=DEFAULT_MODELS["groq"],
-        secrets=(os.getenv("GEMINI_API_KEY", ""), os.getenv("GROQ_API_KEY", "")),
-        )
+    try:
+        if voice_mode and provider == "gemini":
+            try:
+                response, _actual_model = await generate_voice_gemini(call_voice_gemini)
+            except Exception as error:
+                if (provider_keys.get("gemini") or {}).get("personal"):
+                    raise safe_provider_error("gemini", error) from None
+                raise
+        elif (provider_keys.get(provider) or {}).get("personal"):
+            # Personal-key failures must be returned to that user rather than
+            # silently switching to a developer key or another provider.
+            try:
+                response = await (call_gemini() if provider == "gemini" else call_groq(selected_model))
+            except Exception as error:
+                raise safe_provider_error(provider, error) from None
+        else:
+            response, _final_provider = await generate_with_gemini_fallback(
+                primary_provider=provider,
+                primary_model=selected_model,
+                gemini_call=call_gemini,
+                groq_call=call_groq,
+                groq_model=DEFAULT_MODELS["groq"],
+                secrets=(gemini_key or "", groq_key or ""),
+            )
+    finally:
+        if gemini_client:
+            gemini_client.close()
+        if groq_client:
+            groq_client.close()
 
 
     # =====================================================

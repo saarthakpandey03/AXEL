@@ -1,5 +1,4 @@
 import { useState } from "react";
-import SocialLogin from "./SocialLogin";
 import AuthFooter from "./AuthFooter";
 import { Link } from "react-router-dom";
 
@@ -315,24 +314,6 @@ const SignInForm = () => {
                     </button>
 
                 </form>
-
-
-                {/* =========================
-                    Divider
-                ========================= */}
-
-                <div className="my-7 flex items-center">
-                    <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
-                    <span className="mx-4 text-[11px] font-semibold tracking-wider uppercase text-[#78716C] dark:text-[#9E9790]">
-                        OR
-                    </span>
-                    <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
-                </div>
-
-
-                {/* Social Login */}
-
-                <SocialLogin />
 
 
                 {/* Sign Up Link */}

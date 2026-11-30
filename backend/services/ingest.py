@@ -8,7 +8,7 @@ class FileExtractionError(ValueError):
     """An uploaded file could not be parsed as readable content."""
 
 
-async def ingest_youtube(session_id: str, url: str):
+async def ingest_youtube(session_id: str, url: str, gemini_api_key: str | None = None):
 
     from backend.loaders.youtube import load as load_yt
 
@@ -24,7 +24,8 @@ async def ingest_youtube(session_id: str, url: str):
         index_document,
         text=text,
         collection_name="youtube_data",
-        session_id=session_id
+        session_id=session_id,
+        gemini_api_key=gemini_api_key,
     )
 
     await add_loaded_collection(
@@ -39,7 +40,7 @@ async def ingest_youtube(session_id: str, url: str):
     }
 
 
-async def ingest_website(session_id: str, url: str):
+async def ingest_website(session_id: str, url: str, gemini_api_key: str | None = None):
 
     from backend.loaders.website import load as load_website
 
@@ -55,7 +56,8 @@ async def ingest_website(session_id: str, url: str):
         index_document,
         text=text,
         collection_name="website_data",
-        session_id=session_id
+        session_id=session_id,
+        gemini_api_key=gemini_api_key,
     )
 
     await add_loaded_collection(
@@ -70,7 +72,12 @@ async def ingest_website(session_id: str, url: str):
     }
 
 
-async def ingest_document(session_id: str, file_path: str, filename: str | None = None):
+async def ingest_document(
+    session_id: str,
+    file_path: str,
+    filename: str | None = None,
+    gemini_api_key: str | None = None,
+):
 
     from backend.loaders.document import load as load_document
 
@@ -89,6 +96,7 @@ async def ingest_document(session_id: str, file_path: str, filename: str | None 
         session_id=session_id,
         filename=filename or file_path.rsplit("/", 1)[-1],
         file_type=file_path.rsplit(".", 1)[-1].lower(),
+        gemini_api_key=gemini_api_key,
     )
 
     try:
@@ -113,7 +121,7 @@ async def ingest_document(session_id: str, file_path: str, filename: str | None 
     }
 
 
-async def ingest_github(session_id: str, url: str):
+async def ingest_github(session_id: str, url: str, gemini_api_key: str | None = None):
 
     from backend.loaders.github import load as load_github
 
@@ -129,7 +137,8 @@ async def ingest_github(session_id: str, url: str):
         index_document,
         text=text,
         collection_name="github_data",
-        session_id=session_id
+        session_id=session_id,
+        gemini_api_key=gemini_api_key,
     )
 
     await add_loaded_collection(
@@ -144,7 +153,7 @@ async def ingest_github(session_id: str, url: str):
     }
 
 
-async def ingest_folder(session_id: str, folder_path: str):
+async def ingest_folder(session_id: str, folder_path: str, gemini_api_key: str | None = None):
 
     from backend.loaders.folder import load as load_folder
 
@@ -160,7 +169,8 @@ async def ingest_folder(session_id: str, folder_path: str):
         index_document,
         text=text,
         collection_name="folder_data",
-        session_id=session_id
+        session_id=session_id,
+        gemini_api_key=gemini_api_key,
     )
 
     await add_loaded_collection(
@@ -182,6 +192,7 @@ async def ingest_image(
     model: str | None = None,
     instruction: str = "Describe this image.",
     filename: str | None = None,
+    provider_keys: dict | None = None,
 ):
 
     from backend.vision.image import load as load_image
@@ -191,6 +202,7 @@ async def ingest_image(
         provider=provider,
         model=model,
         instruction=instruction,
+        provider_keys=provider_keys,
     )
 
     if not text.strip():
@@ -203,6 +215,7 @@ async def ingest_image(
         session_id=session_id,
         filename=filename or image_path.rsplit("/", 1)[-1],
         file_type=image_path.rsplit(".", 1)[-1].lower(),
+        gemini_api_key=((provider_keys or {}).get("gemini") or {}).get("api_key"),
     )
 
     try:

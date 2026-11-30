@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   Plus,
@@ -32,6 +32,7 @@ const ChatInput = ({
   activeChatId,
   activeChatIdRef,
   chatGeneration,
+  onManageApiKeys,
 }) => {
   // =====================================================
   // MESSAGE STATE
@@ -43,6 +44,7 @@ const ChatInput = ({
 } = useSettings();
 
   const [message, setMessage] = useState("");
+  const [usage, setUsage] = useState(null);
   const [isListening, setIsListening] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("idle");
@@ -149,6 +151,19 @@ const ChatInput = ({
 
   const composerConversationKey = activeChatId || `new:${chatGeneration}`;
 
+  const refreshUsage = useCallback(async () => {
+    const sessionId = activeChatIdRef?.current || activeConversationRef.current || activeChatId || getSessionId();
+    if (!sessionId) return;
+    try {
+      const { data } = await api.get(`/api/chat/usage?provider=${selectedProvider}`, {
+        headers: { "X-Session-ID": sessionId },
+      });
+      setUsage(data);
+    } catch {
+      // The backend remains authoritative when the status request is unavailable.
+    }
+  }, [activeChatId, activeChatIdRef, selectedProvider]);
+
   useLayoutEffect(() => {
     activeConversationRef.current = activeChatIdRef?.current ?? activeChatId;
     if (composerConversationRef.current === composerConversationKey) return;
@@ -159,6 +174,13 @@ const ChatInput = ({
     setShowUploadMenu(false);
     setImageMode(false);
   }, [composerConversationKey, activeChatId, activeChatIdRef]);
+
+  useEffect(() => { refreshUsage(); }, [chatGeneration, refreshUsage]);
+
+  useEffect(() => {
+    window.addEventListener("axel-provider-key-change", refreshUsage);
+    return () => window.removeEventListener("axel-provider-key-change", refreshUsage);
+  }, [refreshUsage]);
 
   useEffect(() => () => {
     clearTimeout(silenceTimerRef.current);
@@ -644,6 +666,7 @@ const ChatInput = ({
           {
             headers: {
               "X-Session-Id": sessionId,
+              "X-Request-ID": requestId,
             },
           }
         );
@@ -694,7 +717,8 @@ const ChatInput = ({
             text,
             selectedProvider,
             selectedModel,
-            voiceDraftRef.current
+            voiceDraftRef.current,
+            requestId,
           );
       voiceDraftRef.current = false;
 
@@ -710,6 +734,7 @@ const ChatInput = ({
           localStorage.setItem("session_id", sessionId);
         }
       }
+      if (data?.usage) setUsage(data.usage);
 
       const aiMessage = {
         id: crypto.randomUUID(),
@@ -760,6 +785,18 @@ const ChatInput = ({
 
     } catch (error) {
 
+      const providerError = error.response?.data?.detail || error.response?.data || {};
+      if (providerError?.code === "FREE_USAGE_EXHAUSTED") {
+        setUsage({
+          provider: providerError.required_provider || selectedProvider,
+          using_personal_key: false,
+          free_limit: providerError.free_limit,
+          free_used: providerError.free_used,
+          free_remaining: providerError.free_remaining,
+          free_limit_reached: true,
+        });
+      }
+
       console.error(
         "Send / Upload Error:",
         error.response?.data ||
@@ -773,6 +810,7 @@ const ChatInput = ({
           role: "assistant",
           createdAt: currentTimestamp(),
           content:
+            providerError?.message ||
             error.response?.data?.detail ||
             error.response?.data?.message ||
             error.message ||
@@ -789,6 +827,7 @@ const ChatInput = ({
             role: "assistant",
             createdAt: currentTimestamp(),
             content:
+              providerError?.message ||
               error.response?.data?.detail ||
               error.response?.data?.message ||
               error.message ||
@@ -840,7 +879,8 @@ const ChatInput = ({
           if (
               (message.trim() || selectedFile) &&
               !uploading &&
-              !isTyping
+              !isTyping &&
+              !usage?.free_limit_reached
           ) {
               handleSend();
           }
@@ -850,7 +890,8 @@ const ChatInput = ({
   const canSend =
     Boolean(message.trim() || selectedFile) &&
     !uploading &&
-    !isTyping;
+    !isTyping &&
+    !usage?.free_limit_reached;
 
   return (
     <>
@@ -1022,6 +1063,24 @@ const ChatInput = ({
                     </button>
                   )}
                 </div>
+              </div>
+            )}
+
+            {usage && (
+              <div className={`mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${usage.free_limit_reached ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200" : "border-[#E5E0D8] bg-[#FAF9F6] text-[#78716C] dark:border-[#36322E] dark:bg-[#181716] dark:text-[#9E9790]"}`}>
+                <span className="font-medium">
+                  {usage.using_personal_key
+                    ? `Using your ${usage.provider === "groq" ? "Groq" : "Gemini"} API key`
+                    : usage.free_limit_reached
+                      ? "Free limit reached"
+                      : `Free messages: ${usage.free_used} / ${usage.free_limit}`}
+                </span>
+                {usage.free_limit_reached && (
+                  <span className="flex items-center gap-1.5">
+                    <button type="button" onClick={onManageApiKeys} className="rounded-lg bg-[#0F766E] px-2.5 py-1.5 font-semibold text-white transition hover:bg-[#0D645D]">Add API Key</button>
+                    <button type="button" onClick={onManageApiKeys} className="rounded-lg px-2 py-1.5 font-semibold text-[#0F766E] hover:bg-[#E6F2F0] dark:text-[#5EEAD4] dark:hover:bg-[#182C29]">Manage API Keys</button>
+                  </span>
+                )}
               </div>
             )}
 

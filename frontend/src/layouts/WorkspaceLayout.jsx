@@ -353,6 +353,7 @@ const WorkspaceLayout = ({
               isTyping={isTyping}
               setRecentChats={setRecentChats}
               typingAnimation={typingAnimation}
+              onManageApiKeys={() => setSettingsOpen(true)}
             />
           </div>
         </main>

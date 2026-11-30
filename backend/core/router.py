@@ -1,5 +1,7 @@
 from backend.core.classifier import detect_input_type
 from backend.core.chat import chat
+from backend.core.provider_keys import resolve_provider_keys
+import os
 
 
 async def process_message(
@@ -8,7 +10,14 @@ async def process_message(
     provider: str = "gemini",
     model: str | None = None,
     voice_mode: bool = False,
+    user_id: str | None = None,
+    provider_keys: dict | None = None,
 ):
+    if provider_keys is None:
+        provider_keys = await resolve_provider_keys(user_id) if user_id else {
+            "gemini": {"api_key": os.getenv("GEMINI_API_KEY"), "personal": False},
+            "groq": {"api_key": os.getenv("GROQ_API_KEY"), "personal": False},
+        }
 
     input_type = detect_input_type(message)
 
@@ -31,7 +40,8 @@ async def process_message(
 
         return await ingest_youtube(
             session_id,
-            message
+            message,
+            gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
 
 
@@ -41,7 +51,8 @@ async def process_message(
 
         return await ingest_website(
             session_id,
-            message
+            message,
+            gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
 
 
@@ -51,7 +62,8 @@ async def process_message(
 
         return await ingest_github(
             session_id,
-            message
+            message,
+            gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
 
 
@@ -63,7 +75,8 @@ async def process_message(
             session_id=session_id,
             image_path=message,
             provider=provider,
-            model=model
+            model=model,
+            provider_keys=provider_keys,
         )
 
 
@@ -73,7 +86,8 @@ async def process_message(
 
         return await ingest_document(
             session_id,
-            message
+            message,
+            gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
 
 
@@ -83,7 +97,8 @@ async def process_message(
 
         return await ingest_folder(
             session_id,
-            message
+            message,
+            gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
 
 
@@ -103,6 +118,8 @@ async def process_message(
 
             model=model,
             voice_mode=voice_mode,
+            user_id=user_id,
+            provider_keys=provider_keys,
 
         )
 

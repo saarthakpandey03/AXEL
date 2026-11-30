@@ -53,6 +53,26 @@ This allows AXEL to answer questions based on the uploaded or ingested knowledge
 
 ---
 
+## 🔐 Personal Provider API Keys (BYOK)
+
+Authenticated users can optionally save personal Gemini and Groq API keys from **Profile → Settings → AI Providers**. Personal keys take priority for that user's requests, including Groq voice transcription and Gemini-backed RAG embeddings. If a personal key fails, AXEL returns a safe provider error instead of silently substituting the developer key. Removing a personal key restores the configured server default.
+
+Personal keys are encrypted in MongoDB with Fernet authenticated encryption. Configure `API_KEY_ENCRYPTION_SECRET` on the backend before saving keys. Generate one with:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Set the generated value as a backend environment variable in local development and in Render's service environment. Keep it private, do not put it in the frontend, and back it up securely. **Do not rotate or replace this value after users have saved keys unless you first decrypt and re-encrypt those records with a planned migration**; saved keys cannot be recovered with a different encryption secret.
+
+Existing `GEMINI_API_KEY` and `GROQ_API_KEY` backend variables remain the default keys for users who have not connected a personal key. Each conversation receives 10 successful developer-key responses for Gemini and 10 for Groq. The counters are stored with the conversation in MongoDB, are enforced by the backend, and are bypassed only for the matching provider when the user saves a personal key. The key-management API is authenticated at `/api/settings/api-keys`; its status response includes connection metadata only and never returns saved key material.
+
+### Deployment configuration
+
+For local development, add `API_KEY_ENCRYPTION_SECRET` to the backend `.env` alongside the existing MongoDB, JWT, Gemini, and Groq variables, then restart Uvicorn. For Render, open the backend service’s **Environment** settings, add the same variable as a secret, save it, and redeploy. Do not add this value to Vercel, `VITE_` variables, browser storage, or source control. Vercel needs no BYOK environment variable because keys are processed only by the backend. No MongoDB migration is required: existing session documents receive usage fields when first used, and user documents receive encrypted `provider_api_keys` only after a user saves a key.
+
+---
+
 ## 📚 Supported Knowledge Sources
 
 AXEL can process multiple input types.

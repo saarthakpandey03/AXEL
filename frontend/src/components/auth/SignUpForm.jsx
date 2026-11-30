@@ -10,7 +10,6 @@ import {
     ArrowRight,
 } from "lucide-react";
 
-import SocialLogin from "./SocialLogin";
 import AuthFooter from "./AuthFooter";
 
 import { signup } from "../../services/authApi";
@@ -486,20 +485,6 @@ const SignUpForm = () => {
 
             </form>
 
-
-            {/* =========================
-                Divider
-            ========================= */}
-
-            <div className="my-6 flex items-center">
-                <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
-                <span className="mx-4 text-[11px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#9E9790]">
-                    OR
-                </span>
-                <div className="h-px flex-1 bg-[#E5E0D8] dark:bg-[#36322E]" />
-            </div>
-
-            <SocialLogin />
 
             {/* =========================
                 Sign In Link

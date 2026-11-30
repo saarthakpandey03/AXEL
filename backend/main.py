@@ -6,11 +6,11 @@ from fastapi import (
     Form,
     HTTPException,
     status,
+    Header,
 )
 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 import uuid
 import os
@@ -25,10 +25,13 @@ from pathlib import Path
 # CORE
 # =========================================================
 
+from backend.auth.dependencies import require_authenticated_user
 from backend.core.dependencies import get_session_id
 from backend.core.router import process_message
 from backend.core.chat import chat
-from backend.core.chat import groq_client
+from backend.core.provider_keys import create_groq_client, encryption_storage_status, resolve_provider_keys, safe_provider_error
+from backend.core.classifier import detect_input_type
+from backend.core.usage import ensure_session_owner, finalize_free_response, get_usage, release_free_response, reserve_free_response
 from backend.core.session import (
     delete_attachment_metadata,
     get_attachment_metadata,
@@ -44,7 +47,6 @@ from backend.services.ingest import FileExtractionError
 
 from backend.schemas.chat import MessageRequest, TTSRequest
 from backend.core.tts import synthesize_speech_bytes
-from backend.auth.security import verify_access_token
 
 
 # =========================================================
@@ -59,6 +61,7 @@ from backend.auth.router import router as auth_router
 # =========================================================
 
 from backend.payment.router import router as payment_router
+from backend.settings.router import router as provider_keys_router
 
 
 # =========================================================
@@ -91,6 +94,9 @@ app.include_router(auth_router)
 # We will check payment/router.py separately.
 app.include_router(payment_router)
 
+# Personal provider key management
+app.include_router(provider_keys_router)
+
 
 # =========================================================
 # STARTUP
@@ -98,6 +104,14 @@ app.include_router(payment_router)
 
 @app.on_event("startup")
 async def startup_event():
+
+    encryption_status = encryption_storage_status()
+    logger.info(
+        "BYOK encryption initialization | variable_present=%s initialized=%s category=%s",
+        encryption_status["variable_present"],
+        encryption_status["initialized"],
+        encryption_status["category"],
+    )
 
     try:
 
@@ -167,9 +181,14 @@ def health_check():
 
 
 @app.post("/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_authenticated_user),
+):
     """Transcribe voice input with Groq's multilingual Whisper model."""
-    if groq_client is None:
+    provider_keys = await resolve_provider_keys(str(user["user_id"]))
+    groq_key = provider_keys["groq"]["api_key"]
+    if not groq_key:
         raise HTTPException(status_code=503, detail="Voice transcription is not configured on the server.")
     audio = await file.read()
     if not audio:
@@ -177,6 +196,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
     if len(audio) > 25 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="The recording is too large. Please record a shorter message.")
     import io
+    groq_client = create_groq_client(groq_key)
     try:
         result = await asyncio.to_thread(
             groq_client.audio.transcriptions.create,
@@ -185,26 +205,16 @@ async def transcribe_audio(file: UploadFile = File(...)):
             response_format="json",
         )
     except Exception as exc:
-        logger.exception("Voice transcription request failed")
+        logger.error("Voice transcription failed (%s).", type(exc).__name__)
+        if provider_keys["groq"]["personal"]:
+            raise safe_provider_error("groq", exc) from None
         raise HTTPException(status_code=502, detail="Voice transcription failed. Please try again.") from exc
+    finally:
+        groq_client.close()
     text = (getattr(result, "text", None) or "").strip()
     if not text:
         raise HTTPException(status_code=422, detail="No speech could be recognized in the recording.")
     return {"text": text}
-
-
-_bearer_scheme = HTTPBearer(auto_error=False)
-
-
-def require_authenticated_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
-):
-    if not credentials or credentials.scheme.lower() != "bearer" or not credentials.credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required.",
-        )
-    return verify_access_token(credentials.credentials)
 
 
 @app.post("/tts")
@@ -252,6 +262,8 @@ async def message(
     session_id: str = Depends(
         get_session_id
     ),
+    user: dict = Depends(require_authenticated_user),
+    x_request_id: str | None = Header(default=None, alias="X-Request-ID"),
 
 ):
 
@@ -286,7 +298,21 @@ async def message(
         )
 
 
-        response = await process_message(
+        user_id = str(user["user_id"])
+        provider = data.provider.lower().strip()
+        if provider not in {"gemini", "groq"}:
+            raise HTTPException(status_code=400, detail="Unsupported provider.")
+        await ensure_session_owner(session_id, user_id)
+        provider_keys = await resolve_provider_keys(user_id)
+        personal_key = bool((provider_keys.get(provider) or {}).get("personal"))
+        request_id = (x_request_id or str(uuid.uuid4())).strip()
+        if not request_id or "." in request_id or request_id.startswith("$"):
+            raise HTTPException(status_code=400, detail="Invalid request identifier.")
+        reserved = False
+        if detect_input_type(data.message) == "chat" and not personal_key:
+            reserved = await reserve_free_response(session_id, user_id, provider, request_id)
+        try:
+            response = await process_message(
 
             session_id=session_id,
 
@@ -296,8 +322,13 @@ async def message(
 
             model=data.model,
             voice_mode=data.voice_mode,
-
-        )
+            user_id=user_id,
+            provider_keys=provider_keys,
+            )
+        except Exception:
+            if reserved:
+                await release_free_response(session_id, user_id, provider, request_id)
+            raise
 
 
         if not isinstance(
@@ -315,34 +346,38 @@ async def message(
 
 
         response["session_id"] = session_id
+        if reserved:
+            await finalize_free_response(session_id, user_id, provider, request_id)
+        response["usage"] = await get_usage(session_id, user_id, provider, personal_key)
 
 
         return response
 
 
+    except HTTPException:
+        raise
+
     except Exception as e:
-
-        print(
-            "\n========== MESSAGE ERROR =========="
-        )
-
-        print(
-            f"Type: {type(e).__name__}"
-        )
-
-        print(
-            f"Message: {str(e)}"
-        )
-
-        print(
-            "===================================\n"
-        )
-
+        logger.error("Message request failed (%s).", type(e).__name__)
 
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI provider could not return a response. Please retry or switch providers.",
         ) from e
+
+
+@app.get("/api/chat/usage")
+async def chat_usage(
+    provider: str = "gemini",
+    session_id: str = Depends(get_session_id),
+    user: dict = Depends(require_authenticated_user),
+):
+    provider = provider.lower().strip()
+    if provider not in {"gemini", "groq"}:
+        raise HTTPException(status_code=400, detail="Unsupported provider.")
+    user_id = str(user["user_id"])
+    provider_keys = await resolve_provider_keys(user_id)
+    return await get_usage(session_id, user_id, provider, bool(provider_keys[provider]["personal"]))
 
 
 # =========================================================
@@ -356,11 +391,27 @@ async def upload(
     provider: str = Form("gemini"),
     model: str | None = Form(None),
     session_id: str = Depends(get_session_id),
+    user: dict = Depends(require_authenticated_user),
+    x_request_id: str | None = Header(default=None, alias="X-Request-ID"),
 ):
     temp_path = None
     permanent_path = None
     metadata_saved = False
     index_reference = None
+    user_id = str(user["user_id"])
+    provider = provider.lower().strip()
+    if provider not in {"gemini", "groq"}:
+        raise HTTPException(status_code=400, detail="Unsupported provider.")
+    await ensure_session_owner(session_id, user_id)
+    provider_keys = await resolve_provider_keys(user_id)
+    personal_key = bool((provider_keys.get(provider) or {}).get("personal"))
+    request_id = (x_request_id or str(uuid.uuid4())).strip()
+    if not request_id or "." in request_id or request_id.startswith("$"):
+        raise HTTPException(status_code=400, detail="Invalid request identifier.")
+    reservation_active = False
+    if not personal_key:
+        await reserve_free_response(session_id, user_id, provider, request_id)
+        reservation_active = True
     uploads_root = Path(os.getenv("AXEL_UPLOAD_DIR", "backend/uploads")).resolve()
     temp_dir = uploads_root / "tmp"
     permanent_dir = uploads_root / "persisted"
@@ -407,11 +458,15 @@ async def upload(
             ingest_result = await ingest_image(
                 session_id=session_id, image_path=str(temp_path), provider=provider,
                 model=model, instruction=instruction, filename=safe_name,
+                provider_keys=provider_keys,
             )
             source = "image"
         else:
             from backend.services.ingest import ingest_document
-            ingest_result = await ingest_document(session_id, str(temp_path), filename=safe_name)
+            ingest_result = await ingest_document(
+                session_id, str(temp_path), filename=safe_name,
+                gemini_api_key=provider_keys["gemini"]["api_key"],
+            )
             source = "document"
         index_reference = ingest_result.get("index")
 
@@ -423,14 +478,25 @@ async def upload(
         })
         metadata_saved = True
 
-        answer = await chat(
-            session_id=session_id, question=instruction, provider=provider,
-            model=model, attachment=attachment,
-        )
+        try:
+            answer = await chat(
+                session_id=session_id, question=instruction, provider=provider,
+                model=model, attachment=attachment, user_id=user_id,
+                provider_keys=provider_keys,
+            )
+        except Exception:
+            if reservation_active:
+                await release_free_response(session_id, user_id, provider, request_id)
+                reservation_active = False
+            raise
+        if reservation_active:
+            await finalize_free_response(session_id, user_id, provider, request_id)
+            reservation_active = False
         return {
             "status": "success", "answer": answer, "source": source,
             "file_name": safe_name, "attachment": attachment,
             "session_id": session_id,
+            "usage": await get_usage(session_id, user_id, provider, personal_key),
         }
     except HTTPException as error:
         await _rollback_upload_index(index_reference, session_id)
@@ -454,7 +520,7 @@ async def upload(
             content={"status": "error", "message": str(error), "session_id": session_id},
         )
     except Exception as error:
-        logger.exception("Upload processing failed")
+        logger.error("Upload processing failed (%s).", type(error).__name__)
         await _rollback_upload_index(index_reference, session_id)
         if metadata_saved and attachment:
             await delete_attachment_metadata(session_id, attachment["id"])
@@ -469,6 +535,8 @@ async def upload(
             },
         )
     finally:
+        if reservation_active:
+            await release_free_response(session_id, user_id, provider, request_id)
         if temp_path and temp_path.exists():
             try:
                 temp_path.unlink()
