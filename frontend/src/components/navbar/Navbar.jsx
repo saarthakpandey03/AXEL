@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import ThemeToggle from "../ThemeToggle";
+import { endSession } from "../../services/authApi";
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -35,7 +36,7 @@ const Navbar = () => {
       try {
         setUser(JSON.parse(savedUser));
       } catch (error) {
-        console.error("Failed to parse user:", error);
+        console.warn("Failed to parse local user profile", error?.name || "unknown");
         setUser(null);
       }
     }
@@ -64,11 +65,8 @@ const Navbar = () => {
   // LOGOUT
   // =====================================================
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("current_user");
-    localStorage.removeItem("session_id");
+  const handleLogout = async () => {
+    await endSession();
 
     setUser(null);
     setProfileOpen(false);

@@ -3,11 +3,12 @@
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
+from pymongo.errors import DuplicateKeyError
 
 from backend.database.mongo import sessions_collection
 
 FREE_RESPONSE_LIMIT = 10
-_PROVIDERS = {"gemini", "groq"}
+_PROVIDERS = {"gemini", "groq", "openai", "nvidia"}
 
 
 def _usage_path(provider: str) -> str:
@@ -32,33 +33,65 @@ def _exhausted(provider: str) -> HTTPException:
 
 
 async def ensure_session_owner(session_id: str, user_id: str) -> None:
-    """Create a session once and bind it permanently to its authenticated owner."""
-    existing = await sessions_collection.find_one({"_id": session_id}, {"owner_id": 1})
-    if existing and existing.get("owner_id") not in (None, user_id):
-        raise HTTPException(status_code=403, detail="This conversation belongs to another user.")
+    """Create a new owned session or verify an existing session without claiming legacy data."""
+    if not session_id or not user_id:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
 
-    await sessions_collection.update_one(
-        {"_id": session_id, "$or": [{"owner_id": user_id}, {"owner_id": {"$exists": False}}]},
-        {
-            "$setOnInsert": {
+    try:
+        now = datetime.now(timezone.utc)
+        result = await sessions_collection.update_one(
+            {"_id": session_id, "owner_id": user_id},
+            {"$setOnInsert": {
+                "owner_id": user_id,
+                "ownership_verified": True,
+                "ownership_verified_at": now,
                 "active_collection": None,
                 "loaded_collections": [],
                 "history": [],
                 "usage": {
                     "gemini": {"free_limit": FREE_RESPONSE_LIMIT, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
                     "groq": {"free_limit": FREE_RESPONSE_LIMIT, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
+                    "openai": {"free_limit": FREE_RESPONSE_LIMIT, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
+                    "nvidia": {"free_limit": FREE_RESPONSE_LIMIT, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
                 },
-                "created_at": datetime.now(timezone.utc),
-            },
-            "$set": {"owner_id": user_id},
-        },
-        upsert=True,
+                "created_at": now,
+            }},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        # A duplicate _id means this session already exists but is owned by
+        # someone else or has no trustworthy owner. Never bind it to this user.
+        raise HTTPException(status_code=404, detail="Conversation not found.") from None
+
+    if result.upserted_id is None and result.matched_count != 1:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    if result.upserted_id is None:
+        verified = await sessions_collection.find_one(
+            {"_id": session_id, "owner_id": user_id, "ownership_verified": True},
+            {"_id": 1},
+        )
+        if not verified:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+
+
+async def require_owned_session(session_id: str, user_id: str) -> None:
+    """Verify an existing session without creating one, for read/download routes."""
+    if not session_id or not user_id:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    session = await sessions_collection.find_one(
+        {"_id": session_id, "owner_id": user_id, "ownership_verified": True},
+        {"_id": 1},
     )
+    if not session:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
 
 
 async def get_usage(session_id: str, user_id: str, provider: str, personal_key: bool) -> dict:
     await ensure_session_owner(session_id, user_id)
-    session = await sessions_collection.find_one({"_id": session_id, "owner_id": user_id}, {f"{_usage_path(provider)}": 1}) or {}
+    session = await sessions_collection.find_one(
+        {"_id": session_id, "owner_id": user_id, "ownership_verified": True},
+        {f"{_usage_path(provider)}": 1},
+    ) or {}
     usage = (session.get("usage") or {}).get(provider) or {}
     limit = int(usage.get("free_limit", FREE_RESPONSE_LIMIT))
     used = int(usage.get("free_used", 0))
@@ -81,6 +114,7 @@ async def reserve_free_response(session_id: str, user_id: str, provider: str, re
         {
             "_id": session_id,
             "owner_id": user_id,
+            "ownership_verified": True,
             f"{base}.completed_request_ids": {"$ne": request_id},
             reservation: {"$exists": False},
             "$expr": {
@@ -104,7 +138,7 @@ async def finalize_free_response(session_id: str, user_id: str, provider: str, r
     base = _usage_path(provider)
     reservation = f"{base}.reservations.{request_id}"
     await sessions_collection.update_one(
-        {"_id": session_id, "owner_id": user_id, reservation: {"$exists": True}},
+        {"_id": session_id, "owner_id": user_id, "ownership_verified": True, reservation: {"$exists": True}},
         {
             "$inc": {f"{base}.free_used": 1, f"{base}.free_reserved": -1},
             "$unset": {reservation: ""},
@@ -117,6 +151,6 @@ async def release_free_response(session_id: str, user_id: str, provider: str, re
     base = _usage_path(provider)
     reservation = f"{base}.reservations.{request_id}"
     await sessions_collection.update_one(
-        {"_id": session_id, "owner_id": user_id, reservation: {"$exists": True}},
+        {"_id": session_id, "owner_id": user_id, "ownership_verified": True, reservation: {"$exists": True}},
         {"$inc": {f"{base}.free_reserved": -1}, "$unset": {reservation: ""}},
     )

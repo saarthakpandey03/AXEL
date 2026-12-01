@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, Check, ChevronDown, ExternalLink, Eye, EyeOff, KeyRound, LoaderCircle, Sparkles, Trash2 } from "lucide-react";
+import { Activity, Check, ChevronDown, ExternalLink, Eye, EyeOff, KeyRound, LoaderCircle, Sparkles, Trash2, Bot, Cpu } from "lucide-react";
 
 import api from "../services/api";
 
@@ -48,9 +48,31 @@ const PROVIDERS = [
         ],
         note: "Groq API usage is subject to your account's rate limits, quotas, and applicable pricing.",
     },
+    {
+        id: "openai",
+        title: "OpenAI / ChatGPT",
+        description: "Use your personal OpenAI API key for ChatGPT responses.",
+        Icon: Bot,
+        link: "https://platform.openai.com/api-keys",
+        linkLabel: "Open OpenAI Platform",
+        setupTitle: "Get your OpenAI API key",
+        steps: ["Open the OpenAI Platform API keys page.", "Create a secret key for AXEL.", "Copy it and return to AXEL.", "Test the connection, then save the key."],
+        note: "OpenAI API use is billed separately from ChatGPT subscriptions and follows your platform account limits.",
+    },
+    {
+        id: "nvidia",
+        title: "NVIDIA",
+        description: "Use your personal NVIDIA API key for NVIDIA-hosted AI models.",
+        Icon: Cpu,
+        link: "https://build.nvidia.com/",
+        linkLabel: "Open NVIDIA API Catalog",
+        setupTitle: "Get your NVIDIA API key",
+        steps: ["Open NVIDIA API Catalog.", "Generate an NVIDIA API key.", "Copy the key and return to AXEL.", "Test the connection, then save the key."],
+        note: "NVIDIA API usage follows NVIDIA's model endpoint availability, quota, and account terms.",
+    },
 ];
 
-const initialBusy = { gemini: null, groq: null };
+const initialBusy = { gemini: null, groq: null, openai: null, nvidia: null };
 
 const getErrorMessage = (error) => {
     const detail = error?.response?.data?.detail || error?.response?.data?.message || "";

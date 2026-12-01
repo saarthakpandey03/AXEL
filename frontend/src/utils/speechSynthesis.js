@@ -42,6 +42,16 @@ export function cancelSpeech() {
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
+export function pauseSpeech() {
+  if (activeAudio) activeAudio.pause();
+  if (typeof window !== "undefined") window.speechSynthesis?.pause();
+}
+
+export function resumeSpeech() {
+  if (activeAudio) activeAudio.play().catch(() => {});
+  if (typeof window !== "undefined") window.speechSynthesis?.resume();
+}
+
 export function prepareSpeechText(markdown = "") {
   return String(markdown)
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")

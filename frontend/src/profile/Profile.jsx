@@ -8,6 +8,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { endSession } from "../services/authApi";
 
 const Profile = ({onBack}) => {
   const navigate = useNavigate();
@@ -36,7 +37,7 @@ const Profile = ({onBack}) => {
           ""
       );
     } catch (error) {
-      console.error("Failed to load user:", error);
+      console.warn("Failed to load profile", error?.name || "unknown");
     }
   }, []);
 
@@ -91,12 +92,9 @@ const Profile = ({onBack}) => {
     setEditing(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (!window.confirm("Log out of AXEL?")) return;
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("current_user");
-    localStorage.removeItem("session_id");
+    await endSession();
 
     setUser(null);
 

@@ -3,16 +3,23 @@ import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
+from bson import ObjectId
 
 from backend.auth.dependencies import require_authenticated_user
 from backend.core.provider_keys import (
     create_gemini_client,
     create_groq_client,
+    create_openai_client,
+    create_nvidia_client,
     get_provider_key_status,
     remove_provider_key,
     save_provider_key,
+    resolve_provider_keys,
 )
 from backend.schemas.provider_keys import ProviderKeyRequest
+from backend.schemas.settings import GeminiModelPreference
+from backend.core.models import DEFAULT_GEMINI_MODEL, GEMINI_CHAT_MODELS, validate_chat_model
+from backend.database.mongo import users_collection
 
 router = APIRouter(prefix="/api/settings/api-keys", tags=["Provider API keys"])
 _test_locks: dict[str, asyncio.Lock] = {}
@@ -56,6 +63,14 @@ async def _validate_key(provider: str, api_key: str) -> None:
                 lambda: next(iter(client.models.list(config={"page_size": 1})), None)
             )
         else:
+            if provider == "openai":
+                client = create_openai_client(api_key)
+                await asyncio.to_thread(lambda: client.models.list())
+                return
+            if provider == "nvidia":
+                client = create_nvidia_client(api_key)
+                await asyncio.to_thread(lambda: client.models.list())
+                return
             client = create_groq_client(api_key)
             await asyncio.to_thread(lambda: next(iter(client.models.list()), None))
     except Exception as error:
@@ -92,7 +107,7 @@ async def test_provider_key(
     data: ProviderKeyRequest,
     user: dict = Depends(require_authenticated_user),
 ):
-    if provider not in {"gemini", "groq"}:
+    if provider not in {"gemini", "groq", "openai", "nvidia"}:
         raise HTTPException(status_code=404, detail="Unsupported provider.")
     user_id = _user_id(user)
     await _limit_key_validation(user_id, provider)
@@ -106,7 +121,7 @@ async def save_key(
     data: ProviderKeyRequest,
     user: dict = Depends(require_authenticated_user),
 ):
-    if provider not in {"gemini", "groq"}:
+    if provider not in {"gemini", "groq", "openai", "nvidia"}:
         raise HTTPException(status_code=404, detail="Unsupported provider.")
     user_id = _user_id(user)
     await _limit_key_validation(user_id, provider)
@@ -117,7 +132,58 @@ async def save_key(
 
 @router.delete("/{provider}")
 async def delete_key(provider: str, user: dict = Depends(require_authenticated_user)):
-    if provider not in {"gemini", "groq"}:
+    if provider not in {"gemini", "groq", "openai", "nvidia"}:
         raise HTTPException(status_code=404, detail="Unsupported provider.")
     await remove_provider_key(_user_id(user), provider)
     return {"success": True, "configured": False}
+
+
+def _user_object_id(user: dict) -> ObjectId:
+    try:
+        return ObjectId(_user_id(user))
+    except Exception as error:
+        raise HTTPException(status_code=401, detail="Invalid authenticated user.") from error
+
+
+@router.get("/chat-model")
+async def get_chat_model(user: dict = Depends(require_authenticated_user)):
+    record = await users_collection.find_one(
+        {"_id": _user_object_id(user)}, {"preferences.gemini_model": 1}
+    ) or {}
+    model = ((record.get("preferences") or {}).get("gemini_model")) or DEFAULT_GEMINI_MODEL
+    availability = {model_id: None for model_id in GEMINI_CHAT_MODELS}
+    keys = await resolve_provider_keys(_user_id(user))
+    key = keys["gemini"]["api_key"]
+    if key:
+        client = None
+        try:
+            client = create_gemini_client(key)
+            def list_supported():
+                return {
+                    str(getattr(item, "name", "")).removeprefix("models/")
+                    for item in client.models.list()
+                    if "generateContent" in (getattr(item, "supported_actions", None) or [])
+                }
+            supported = await asyncio.to_thread(list_supported)
+            availability = {model_id: model_id in supported for model_id in GEMINI_CHAT_MODELS}
+        except Exception:
+            pass
+        finally:
+            if client:
+                client.close()
+    return {"model": validate_chat_model("gemini", model), "models": GEMINI_CHAT_MODELS, "availability": availability}
+
+
+@router.put("/chat-model")
+async def set_chat_model(
+    data: GeminiModelPreference,
+    user: dict = Depends(require_authenticated_user),
+):
+    model = validate_chat_model("gemini", data.model)
+    result = await users_collection.update_one(
+        {"_id": _user_object_id(user)},
+        {"$set": {"preferences.gemini_model": model}},
+    )
+    if result.matched_count != 1:
+        raise HTTPException(status_code=401, detail="Authenticated user no longer exists.")
+    return {"model": model}

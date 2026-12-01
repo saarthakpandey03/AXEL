@@ -1,15 +1,12 @@
-from backend.database.mongo import client
+from datetime import datetime, timezone
+
+from backend.database.mongo import sessions_collection
 
 
 # =========================================================
 # DATABASE
 # =========================================================
 
-DB_NAME = "axel"
-
-db = client[DB_NAME]
-
-sessions_collection = db["sessions"]
 
 
 # =========================================================
@@ -20,58 +17,41 @@ def get_session_key(session_id: str) -> str:
     return session_id
 
 
+def _owned_query(session_id: str, user_id: str) -> dict | None:
+    if not session_id or not user_id:
+        return None
+    return {"_id": session_id, "owner_id": str(user_id), "ownership_verified": True}
+
+
 # =========================================================
 # GET / CREATE SESSION
 # =========================================================
 
 async def get_session(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return None
 
-    session = await sessions_collection.find_one(
-        {
-            "_id": session_id
-        }
-    )
+    session = await sessions_collection.find_one(query)
 
     return session
 
 
 async def create_session(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ):
 
     if not session_id:
         return None
 
-    existing = await sessions_collection.find_one(
-        {
-            "_id": session_id
-        }
-    )
-
-    if existing:
-        return existing
-
-    session = {
-        "_id": session_id,
-        "active_collection": None,
-        "loaded_collections": [],
-        "history": [],
-        "usage": {
-            "gemini": {"free_limit": 10, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
-            "groq": {"free_limit": 10, "free_used": 0, "free_reserved": 0, "completed_request_ids": []},
-        },
-    }
-
-    await sessions_collection.insert_one(
-        session
-    )
-
-    return session
+    from backend.core.usage import ensure_session_owner
+    await ensure_session_owner(session_id, user_id)
+    return await get_session(session_id, user_id)
 
 
 # =========================================================
@@ -80,36 +60,35 @@ async def create_session(
 
 async def set_active_collection(
     session_id: str,
-    collection: str
+    collection: str,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return
 
     await sessions_collection.update_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "$set": {
                 "active_collection": collection
             }
-        },
-        upsert=True
+        }
     )
 
 
 async def get_active_collection(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return None
 
     session = await sessions_collection.find_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "active_collection": 1
         }
@@ -129,49 +108,49 @@ async def get_active_collection(
 
 async def add_loaded_collection(
     session_id: str,
-    collection: str
+    collection: str,
+    user_id: str,
 ):
 
-    if not session_id or not collection:
+    query = _owned_query(session_id, user_id)
+    if not query or not collection:
         return
 
     from backend.database.vectorDB import versioned_collection_name
     collection = versioned_collection_name(collection)
 
     await sessions_collection.update_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "$addToSet": {
                 "loaded_collections": collection
             }
-        },
-        upsert=True
+        }
     )
 
 
-async def remove_loaded_collection(session_id: str, collection: str):
-    if not session_id or not collection:
+async def remove_loaded_collection(session_id: str, collection: str, user_id: str):
+    query = _owned_query(session_id, user_id)
+    if not query or not collection:
         return
     from backend.database.vectorDB import versioned_collection_name
     await sessions_collection.update_one(
-        {"_id": session_id},
+        query,
         {"$pull": {"loaded_collections": versioned_collection_name(collection)}},
     )
 
 
 async def get_loaded_collections(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ) -> list:
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return []
 
     session = await sessions_collection.find_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "loaded_collections": 1
         }
@@ -193,31 +172,33 @@ async def get_loaded_collections(
     )
 
 
-async def save_attachment_metadata(session_id: str, attachment: dict):
-    if not session_id or not attachment.get("id"):
+async def save_attachment_metadata(session_id: str, attachment: dict, user_id: str):
+    query = _owned_query(session_id, user_id)
+    if not query or not attachment.get("id"):
         return
     await sessions_collection.update_one(
-        {"_id": session_id},
+        query,
         {"$set": {f"attachments.{attachment['id']}": attachment}},
-        upsert=True,
     )
 
 
-async def get_attachment_metadata(session_id: str, attachment_id: str):
-    if not session_id or not attachment_id:
+async def get_attachment_metadata(session_id: str, attachment_id: str, user_id: str):
+    query = _owned_query(session_id, user_id)
+    if not query or not attachment_id:
         return None
     session = await sessions_collection.find_one(
-        {"_id": session_id},
+        query,
         {f"attachments.{attachment_id}": 1},
     )
     return (session or {}).get("attachments", {}).get(attachment_id)
 
 
-async def delete_attachment_metadata(session_id: str, attachment_id: str):
-    if not session_id or not attachment_id:
+async def delete_attachment_metadata(session_id: str, attachment_id: str, user_id: str):
+    query = _owned_query(session_id, user_id)
+    if not query or not attachment_id:
         return
     await sessions_collection.update_one(
-        {"_id": session_id},
+        query,
         {"$unset": {f"attachments.{attachment_id}": ""}},
     )
 
@@ -228,39 +209,39 @@ async def delete_attachment_metadata(session_id: str, attachment_id: str):
 
 async def set_history(
     session_id: str,
-    history: list
+    history: list,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return
 
     if not isinstance(history, list):
         history = []
 
     await sessions_collection.update_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "$set": {
-                "history": history[-20:]
+                "history": history[-20:],
+                "updated_at": datetime.now(timezone.utc),
             }
-        },
-        upsert=True
+        }
     )
 
 
 async def get_history(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ) -> list:
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return []
 
     session = await sessions_collection.find_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "history": 1
         }
@@ -288,10 +269,12 @@ async def get_history(
 async def add_message(
     session_id: str,
     role: str,
-    content: str
+    content: str,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return
 
     if not content:
@@ -303,9 +286,7 @@ async def add_message(
     }
 
     await sessions_collection.update_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "$push": {
                 "history": {
@@ -313,8 +294,7 @@ async def add_message(
                     "$slice": -20
                 }
             }
-        },
-        upsert=True
+        }
     )
 
 
@@ -323,16 +303,16 @@ async def add_message(
 # =========================================================
 
 async def clear_history(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return
 
     await sessions_collection.update_one(
-        {
-            "_id": session_id
-        },
+        query,
         {
             "$set": {
                 "history": []
@@ -347,15 +327,14 @@ async def clear_history(
 
 async def build_context(
     session_id: str,
+    user_id: str,
     limit: int | None = None
 ):
 
     if not session_id:
         return ""
 
-    history = await get_history(
-        session_id
-    )
+    history = await get_history(session_id, user_id)
 
     if not isinstance(
         history,
@@ -403,14 +382,14 @@ async def build_context(
 # =========================================================
 
 async def clear_session(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ):
 
-    if not session_id:
+    query = _owned_query(session_id, user_id)
+    if not query:
         return
 
     await sessions_collection.delete_one(
-        {
-            "_id": session_id
-        }
+        query
     )

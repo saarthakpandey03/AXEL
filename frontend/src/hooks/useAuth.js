@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { signin } from "../services/authApi";
+import { endSession, signin } from "../services/authApi";
+import { notifyAccountChanging, removeAccountStorageItem } from "../utils/accountStorage";
 
 const useAuth = () => {
 
@@ -11,6 +12,8 @@ const useAuth = () => {
 
             const data = await signin(formData);
 
+            notifyAccountChanging();
+
             localStorage.setItem(
                 "token",
                 data.access_token
@@ -21,13 +24,10 @@ const useAuth = () => {
                 JSON.stringify(data.user)
             );
 
-            // Start the authenticated workspace in a fresh conversation while
-            // retaining the user's saved recent chats.
-            localStorage.removeItem("session_id");
-            localStorage.removeItem("active_chat_id");
-            localStorage.removeItem("axel_messages");
-            const userId = data.user?.id || data.user?._id || data.user?.email;
-            if (userId) localStorage.removeItem(`axel_session_${userId}`);
+            // Start in a fresh conversation while preserving this account's history.
+            removeAccountStorageItem("session_id");
+            removeAccountStorageItem("active_chat_id");
+            removeAccountStorageItem("axel_messages");
 
             navigate("/workspace");
 
@@ -35,26 +35,15 @@ const useAuth = () => {
 
         } catch (error) {
 
-            console.log(
-                "LOGIN ERROR:",
-                error.response?.data
-            );
+            console.warn("Sign-in request failed", error.response?.status || error.name || "unknown");
 
             throw error;
         }
     };
 
 
-    const logout = () => {
-
-        // Sirf authentication data remove karo
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-
-        // Chats ko DON'T remove karo
-        // axel_messages
-        // axel_recent_chats
-        // session_id
+    const logout = async () => {
+        await endSession();
 
         navigate("/signin", { replace: true });
     };

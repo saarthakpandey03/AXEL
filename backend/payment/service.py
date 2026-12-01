@@ -109,6 +109,7 @@ def verify_plan_payment(
     razorpay_payment_id: str,
     razorpay_order_id: str,
     razorpay_signature: str,
+    user_id: str,
 ):
 
     if plan not in PLANS:
@@ -135,6 +136,11 @@ def verify_plan_payment(
 
     try:
 
+        order = client.order.fetch(razorpay_order_id)
+        notes = order.get("notes") or {}
+        if str(notes.get("user_id") or "") != str(user_id) or notes.get("plan") != plan:
+            raise ValueError("Payment order not found for this account.")
+
         client.utility.verify_payment_signature({
             "razorpay_order_id": razorpay_order_id,
             "razorpay_payment_id": razorpay_payment_id,
@@ -143,10 +149,10 @@ def verify_plan_payment(
 
     except Exception as error:
 
-        print(
-            "Razorpay verification error:",
-            error
-        )
+        if isinstance(error, ValueError):
+            raise
+
+        # Provider exception strings can include request/payment metadata.
 
         raise ValueError(
             "Payment verification failed."

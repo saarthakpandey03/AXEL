@@ -1,4 +1,5 @@
 import requests
+from urllib.parse import urlsplit
 
 
 def load(repo_url: str) -> str:
@@ -16,7 +17,12 @@ def load(repo_url: str) -> str:
         # Example:
         # https://github.com/langchain-ai/langchain
 
-        parts = repo_url.rstrip("/").split("/")
+        parsed = urlsplit(repo_url)
+        if parsed.scheme != "https" or parsed.hostname != "github.com" or parsed.username or parsed.password:
+            raise ValueError("Only public GitHub repository URLs are supported.")
+        parts = [part for part in parsed.path.rstrip("/").split("/") if part]
+        if len(parts) != 2 or any(part in {".", ".."} for part in parts):
+            raise ValueError("Provide a GitHub URL in the form https://github.com/owner/repository.")
 
         owner = parts[-2]
         repo = parts[-1]
@@ -32,8 +38,11 @@ def load(repo_url: str) -> str:
 
         repo_data = requests.get(
             repo_api,
-            headers=headers
-        ).json()
+            headers=headers,
+            timeout=(5, 15),
+        )
+        repo_data.raise_for_status()
+        repo_data = repo_data.json()
 
         description = repo_data.get("description", "")
 
@@ -41,7 +50,7 @@ def load(repo_url: str) -> str:
 
         readme_api = f"https://raw.githubusercontent.com/{owner}/{repo}/main/README.md"
 
-        readme = requests.get(readme_api)
+        readme = requests.get(readme_api, timeout=(5, 15), allow_redirects=False)
 
         readme_text = ""
 
@@ -54,8 +63,11 @@ def load(repo_url: str) -> str:
 
         contents = requests.get(
             contents_api,
-            headers=headers
-        ).json()
+            headers=headers,
+            timeout=(5, 15),
+        )
+        contents.raise_for_status()
+        contents = contents.json()
 
         structure = []
 
@@ -82,5 +94,5 @@ README:
     except Exception as e:
 
         raise Exception(
-            f"GitHub Loader Error : {e}"
-        )
+            f"GitHub Loader Error: {str(e) if isinstance(e, ValueError) else type(e).__name__}"
+        ) from None

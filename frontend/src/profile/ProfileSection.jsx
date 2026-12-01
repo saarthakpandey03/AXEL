@@ -10,7 +10,7 @@ const getUser = () => {
 
         return JSON.parse(savedUser);
     } catch (error) {
-        console.error("Failed to load user:", error);
+        console.warn("Failed to load local profile", error?.name || "unknown");
         return null;
     }
 };

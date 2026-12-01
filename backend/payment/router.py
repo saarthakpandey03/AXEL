@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from backend.auth.dependencies import require_authenticated_user
 
 from backend.payment.service import (
     create_plan_order,
@@ -25,12 +26,13 @@ class VerifyPaymentRequest(BaseModel):
 
 
 @router.post("/create-order")
-async def create_order(data: CreateOrderRequest):
+async def create_order(data: CreateOrderRequest, user: dict = Depends(require_authenticated_user)):
 
     try:
 
         return create_plan_order(
-            plan=data.plan
+            plan=data.plan,
+            user_id=str(user["user_id"]),
         )
 
     except ValueError as error:
@@ -43,7 +45,8 @@ async def create_order(data: CreateOrderRequest):
 
 @router.post("/verify")
 async def verify_payment(
-    data: VerifyPaymentRequest
+    data: VerifyPaymentRequest,
+    user: dict = Depends(require_authenticated_user),
 ):
 
     try:
@@ -53,6 +56,7 @@ async def verify_payment(
             razorpay_payment_id=data.razorpay_payment_id,
             razorpay_order_id=data.razorpay_order_id,
             razorpay_signature=data.razorpay_signature,
+            user_id=str(user["user_id"]),
         )
 
     except ValueError as error:

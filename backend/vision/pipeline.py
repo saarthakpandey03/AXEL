@@ -14,28 +14,6 @@ async def process_image(
     provider_keys: dict | None = None,
 ):
 
-    print("\n========== IMAGE PIPELINE ==========")
-
-    print(
-        "Image path:",
-        image_path
-    )
-
-    print(
-        "Provider:",
-        provider
-    )
-
-    print(
-        "Model:",
-        model
-    )
-
-    print(
-        "====================================\n"
-    )
-
-
     # =====================================================
     # CHECK FILE
     # =====================================================
@@ -52,19 +30,9 @@ async def process_image(
         )
 
 
-    print(
-        "[IMAGE] File found successfully"
-    )
-
-
     # =====================================================
     # VISION ANALYSIS
     # =====================================================
-
-    print(
-        "[VISION] Starting image analysis..."
-    )
-
 
     try:
         caption = await generate_caption(
@@ -74,20 +42,15 @@ async def process_image(
             instruction=instruction,
             provider_keys=provider_keys,
         )
-        print(f"[VISION] Analysis completed | response_characters={len(caption or '')}")
+        logger.info("Image analysis completed | response_characters=%s", len(caption or ""))
     except Exception:
-        logger.exception("Image understanding failed")
+        logger.error("Image understanding failed | provider=%s", provider)
         raise
 
 
     # =====================================================
     # PROCESS RESPONSE
     # =====================================================
-
-    print(
-        "[IMAGE] Processing vision response..."
-    )
-
 
     final_text = (
 

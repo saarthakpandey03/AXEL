@@ -1,6 +1,7 @@
 import os
 import asyncio
 import time
+import logging
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -18,9 +19,14 @@ from backend.core.voice_models import generate_voice_gemini
 from backend.core.provider_keys import (
     create_gemini_client,
     create_groq_client,
+    create_openai_client,
+    create_nvidia_client,
     resolve_provider_keys,
     safe_provider_error,
 )
+from backend.knowledge.product_context import product_context_for
+
+logger = logging.getLogger(__name__)
 
 
 # =========================================================
@@ -37,6 +43,8 @@ load_dotenv()
 DEFAULT_MODELS = {
     "gemini": "gemini-3.5-flash",
     "groq": "openai/gpt-oss-120b",
+    "openai": "gpt-4o-mini",
+    "nvidia": "nvidia/nemotron-3.5-lightning-30b-a3b",
 }
 
 
@@ -88,27 +96,20 @@ async def chat(
     voice_mode: bool = False,
     user_id: str | None = None,
     provider_keys: dict | None = None,
+    stream_generation=None,
 ):
 
     provider = provider.lower().strip()
 
 
-    print("\n========== CHAT DEBUG ==========")
-    print("session_id:", session_id)
-    print("provider:", provider)
-    print("model:", model)
-    print("question:", question)
-    print("================================\n")
+    logger.info("chat generation selected | provider=%s model=%s", provider, model)
 
 
     # =====================================================
     # VALIDATE PROVIDER
     # =====================================================
 
-    supported_providers = {
-        "gemini",
-        "groq"
-    }
+    supported_providers = {"gemini", "groq", "openai", "nvidia"}
 
 
     if provider not in supported_providers:
@@ -128,7 +129,8 @@ async def chat(
 
     # Use the existing RAG path whenever this session has indexed sources.
     # This also lets a document instruction use the document just uploaded.
-    if await get_loaded_collections(session_id):
+    loaded_collections = await get_loaded_collections(session_id, user_id)
+    if loaded_collections:
         return await ask_question(
             session_id=session_id,
             question=question,
@@ -138,6 +140,8 @@ async def chat(
             voice_mode=voice_mode,
             user_id=user_id,
             provider_keys=provider_keys,
+            loaded_collections=loaded_collections,
+            stream_generation=stream_generation,
         )
 
 
@@ -145,10 +149,13 @@ async def chat(
     # CONVERSATION HISTORY
     # =====================================================
 
+    history_started = time.perf_counter()
     history = await build_context(
         session_id=session_id,
+        user_id=user_id,
         limit=10
     )
+    logger.info("chat_timing stage=history_read duration_ms=%.1f", (time.perf_counter() - history_started) * 1000)
 
 
     # =====================================================
@@ -171,13 +178,22 @@ async def chat(
         question=question,
         current_datetime=current_datetime
     )
+    product_context = product_context_for(question)
+    if product_context:
+        final_prompt += "\n\nAXEL product reference (use for questions about AXEL):\n" + product_context
 
 
     selected_model = model or DEFAULT_MODELS[provider]
+    if stream_generation:
+        return stream_generation(final_prompt, rag=False)
     gemini_api_key = (provider_keys.get("gemini") or {}).get("api_key")
     groq_api_key = (provider_keys.get("groq") or {}).get("api_key")
+    openai_api_key = (provider_keys.get("openai") or {}).get("api_key")
+    nvidia_api_key = (provider_keys.get("nvidia") or {}).get("api_key")
     gemini_client = create_gemini_client(gemini_api_key) if gemini_api_key else None
     groq_client = create_groq_client(groq_api_key) if groq_api_key else None
+    openai_client = create_openai_client(openai_api_key) if openai_api_key else None
+    nvidia_client = create_nvidia_client(nvidia_api_key) if nvidia_api_key else None
 
     async def call_gemini():
         if not gemini_client:
@@ -228,6 +244,30 @@ async def chat(
             raise RuntimeError("Groq returned an empty response.")
         return answer
 
+    async def call_openai(openai_model):
+        if not openai_client:
+            raise RuntimeError("Add your OpenAI API key in Settings to use ChatGPT.")
+        response = await asyncio.to_thread(
+            openai_client.chat.completions.create,
+            model=openai_model,
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": final_prompt}],
+        )
+        answer = (response.choices[0].message.content or "").strip()
+        if not answer:
+            raise RuntimeError("OpenAI returned an empty response.")
+        return answer
+
+    async def call_nvidia(nvidia_model):
+        if not nvidia_client:
+            raise RuntimeError("Add your NVIDIA API key in Settings to use NVIDIA.")
+        response = await asyncio.to_thread(nvidia_client.chat.completions.create, model=nvidia_model,
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": final_prompt}])
+        answer = (response.choices[0].message.content or "").strip()
+        if not answer:
+            raise RuntimeError("NVIDIA returned an empty response.")
+        return answer
+
+    provider_started = time.perf_counter()
     try:
         if voice_mode and provider == "gemini":
             try:
@@ -236,6 +276,16 @@ async def chat(
                 if (provider_keys.get("gemini") or {}).get("personal"):
                     raise safe_provider_error("gemini", error) from None
                 raise
+        elif provider == "openai":
+            try:
+                answer = await call_openai(selected_model)
+            except Exception as error:
+                raise safe_provider_error("openai", error) from None
+        elif provider == "nvidia":
+            try:
+                answer = await call_nvidia(selected_model)
+            except Exception as error:
+                raise safe_provider_error("nvidia", error) from None
         elif (provider_keys.get(provider) or {}).get("personal"):
             # Personal keys are authoritative: a failure is surfaced to the
             # user rather than routed through a developer key or other provider.
@@ -253,10 +303,15 @@ async def chat(
                 secrets=(gemini_api_key or "", groq_api_key or ""),
             )
     finally:
+        logger.info("chat_timing stage=provider duration_ms=%.1f", (time.perf_counter() - provider_started) * 1000)
         if gemini_client:
             gemini_client.close()
         if groq_client:
             groq_client.close()
+        if openai_client:
+            openai_client.close()
+        if nvidia_client:
+            nvidia_client.close()
 
 
     # =====================================================
@@ -267,6 +322,7 @@ async def chat(
         session_id=session_id,
         role="user",
         content=question,
+        user_id=user_id,
         attachment=attachment,
     )
 
@@ -274,7 +330,8 @@ async def chat(
     await add_message(
         session_id=session_id,
         role="assistant",
-        content=answer
+        content=answer,
+        user_id=user_id,
     )
 
 

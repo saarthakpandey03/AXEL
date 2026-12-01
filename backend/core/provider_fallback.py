@@ -30,14 +30,9 @@ def _status_code(error: Exception) -> int | None:
 
 
 def _safe_reason(error: Exception, status_code: int | None, secrets: Sequence[str]) -> str:
-    message = " ".join(str(error).split())
-    for secret in secrets:
-        if secret:
-            message = message.replace(secret, "[REDACTED]")
-
     if status_code is not None:
-        return f"HTTP {status_code}: {message[:240]}"
-    return f"{type(error).__name__}: {message[:240]}"
+        return f"HTTP {status_code}"
+    return type(error).__name__
 
 
 async def generate_with_gemini_fallback(

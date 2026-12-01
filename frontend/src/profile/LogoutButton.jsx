@@ -1,19 +1,11 @@
 import { LogOut } from "lucide-react";
+import { endSession } from "../services/authApi";
 
 const LogoutButton = ({
     onLogout,
 }) => {
-    const handleLogout = () => {
-        [
-            "token",
-            "access_token",
-            "refresh_token",
-            "user",
-            "session_id",
-            "axel_messages",
-        ].forEach((key) => {
-            localStorage.removeItem(key);
-        });
+    const handleLogout = async () => {
+        await endSession();
 
         if (onLogout) {
             onLogout();

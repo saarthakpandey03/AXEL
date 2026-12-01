@@ -14,6 +14,7 @@ async def add_message(
     session_id: str,
     role: str,
     content: str,
+    user_id: str,
     attachment: dict | None = None,
 ):
     """
@@ -27,7 +28,8 @@ async def add_message(
         return
 
     history = await get_history(
-        session_id
+        session_id,
+        user_id,
     )
 
     if not isinstance(
@@ -50,7 +52,8 @@ async def add_message(
 
     await set_history(
         session_id,
-        history
+        history,
+        user_id,
     )
 
 
@@ -59,7 +62,8 @@ async def add_message(
 # =========================================================
 
 async def clear_history(
-    session_id: str
+    session_id: str,
+    user_id: str,
 ):
     """
     Clear conversation history for a session.
@@ -70,7 +74,8 @@ async def clear_history(
 
     await set_history(
         session_id,
-        []
+        [],
+        user_id,
     )
 
 
@@ -80,6 +85,7 @@ async def clear_history(
 
 async def build_context(
     session_id: str,
+    user_id: str,
     limit: int | None = None
 ):
     """
@@ -90,7 +96,8 @@ async def build_context(
         return ""
 
     history = await get_history(
-        session_id
+        session_id,
+        user_id,
     )
 
     if not isinstance(

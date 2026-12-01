@@ -695,3 +695,10 @@ Built as a personal AI assistant and multi-source RAG platform combining convers
 ## ⭐ If You Like AXEL
 
 Consider giving the repository a star and following the project's development.
+# Image generation and editing
+
+Text-to-image requests use [NVIDIA’s hosted FLUX.2 Klein 4B endpoint](https://build.nvidia.com/black-forest-labs/flux_2-klein-4b/apireference). NVIDIA's hosted preview endpoint only accepts predefined example images for editing; AXEL does not send user uploads to it. To enable actual edits, configure `NVIDIA_IMAGE_EDIT_ENDPOINT` on the backend with a remote HTTPS NVIDIA NIM or partner OpenAI-compatible `.../v1/images/edits` URL that accepts multipart image bytes. Set `NVIDIA_IMAGE_EDIT_API_KEY` if that endpoint requires a different key; otherwise AXEL uses the backend NVIDIA key. Never set this endpoint to localhost in Render. The NIM edit API supports FLUX.2 Klein 4B; a remote endpoint and model access still need to be provisioned and tested. Nemotron remains a text model, separate from image operations. Text model selection is independent. Editing is not counted against the ten successful text-to-image generations per hour.
+
+Generated images use MongoDB GridFS in the existing Atlas database (`MONGO_URI` and `DATABASE_NAME`). The backend database user needs read/write access to `generated_images.files`, `generated_images.chunks` and `image_generation_slots`. No persistent Render disk or additional storage credentials are necessary. Legacy images remain readable from `image_assets`. Vercel uses `VITE_API_URL` for the Render backend URL.
+
+The image limit is ten successful generations per account per rolling hour, including personal keys. In-flight jobs reserve slots for five minutes. A successful stored image occupies its slot for one hour from completion. New generations request one 1024×1024 image. Model access and service capacity depend on the NVIDIA account.

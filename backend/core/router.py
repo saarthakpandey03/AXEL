@@ -17,17 +17,15 @@ async def process_message(
         provider_keys = await resolve_provider_keys(user_id) if user_id else {
             "gemini": {"api_key": os.getenv("GEMINI_API_KEY"), "personal": False},
             "groq": {"api_key": os.getenv("GROQ_API_KEY"), "personal": False},
+            "openai": {"api_key": os.getenv("OPENAI_API_KEY"), "personal": False},
+            "nvidia": {"api_key": os.getenv("NVIDIA_API_KEY"), "personal": False},
         }
 
     input_type = detect_input_type(message)
 
 
-    print("\n========== ROUTER DEBUG ==========")
-    print("message:", message)
-    print("input_type:", input_type)
-    print("provider:", provider)
-    print("model:", model)
-    print("==================================\n")
+    # Request content is private; keep diagnostic logging to non-sensitive
+    # routing metadata only.
 
 
     # =====================================================
@@ -40,6 +38,7 @@ async def process_message(
 
         return await ingest_youtube(
             session_id,
+            user_id,
             message,
             gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
@@ -51,6 +50,7 @@ async def process_message(
 
         return await ingest_website(
             session_id,
+            user_id,
             message,
             gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
@@ -62,6 +62,7 @@ async def process_message(
 
         return await ingest_github(
             session_id,
+            user_id,
             message,
             gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
@@ -73,6 +74,7 @@ async def process_message(
 
         return await ingest_image(
             session_id=session_id,
+            owner_id=user_id,
             image_path=message,
             provider=provider,
             model=model,
@@ -86,6 +88,7 @@ async def process_message(
 
         return await ingest_document(
             session_id,
+            user_id,
             message,
             gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )
@@ -97,6 +100,7 @@ async def process_message(
 
         return await ingest_folder(
             session_id,
+            user_id,
             message,
             gemini_api_key=(provider_keys.get("gemini") or {}).get("api_key"),
         )

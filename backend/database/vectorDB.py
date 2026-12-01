@@ -25,6 +25,13 @@ def versioned_collection_name(name: str) -> str:
     return name if name.endswith(suffix) else f"{name}{suffix}"
 
 
+def owner_session_filter(session_id: str, owner_id: str) -> dict:
+    """Chroma filter that excludes legacy vectors without verified owner metadata."""
+    if not session_id or not owner_id:
+        raise ValueError("Both session and authenticated owner are required for vector access.")
+    return {"$and": [{"session_id": session_id}, {"owner_id": owner_id}]}
+
+
 # =========================================================
 # ENVIRONMENT
 # =========================================================
@@ -163,6 +170,7 @@ def create_vector_db(
     model=None,
     collection_name: str = "default",
     session_id: str = "",
+    owner_id: str = "",
     filename: str = "",
     file_type: str = "",
     gemini_api_key: str | None = None,
@@ -175,6 +183,9 @@ def create_vector_db(
         )
 
         return None
+
+    if not session_id or not owner_id:
+        raise ValueError("Both session and authenticated owner are required to index documents.")
 
 
     legacy_name = collection_name
@@ -252,6 +263,7 @@ def create_vector_db(
         metadata = {
             "document_id": document_id,
             "session_id": session_id,
+            "owner_id": owner_id,
             "source": collection_name,
             "filename": filename or "",
             "file_type": file_type or "",
@@ -289,8 +301,8 @@ def create_vector_db(
         # Remove this ingestion's IDs if Chroma partially accepted the batch.
         try:
             collection.delete(ids=ids)
-        except Exception:
-            logger.exception("Failed to clean partially indexed document %s", document_id)
+        except Exception as error:
+            logger.error("Failed to clean partially indexed document | exception_type=%s", type(error).__name__)
         raise
 
 
@@ -302,16 +314,18 @@ def create_vector_db(
     return {"collection_name": collection_name, "document_id": document_id}
 
 
-def delete_indexed_document(collection_name: str, document_id: str, session_id: str) -> bool:
-    """Remove one failed upload's chunks; return whether this session still has indexed data."""
+def delete_indexed_document(collection_name: str, document_id: str, session_id: str, owner_id: str) -> bool:
+    """Remove one failed upload's chunks; return whether this owner's session has indexed data."""
+    if not session_id or not owner_id:
+        return False
     collection = get_collection(collection_name)
     result = collection.get(
-        where={"session_id": session_id, "document_id": document_id},
+        where={"$and": owner_session_filter(session_id, owner_id)["$and"] + [{"document_id": document_id}]},
     )
     ids = result.get("ids", [])
     if ids:
         collection.delete(ids=ids)
-    remaining = collection.get(where={"session_id": session_id}, limit=1)
+    remaining = collection.get(where=owner_session_filter(session_id, owner_id), limit=1)
     return bool(remaining.get("ids"))
 
 
@@ -324,11 +338,12 @@ def search_all(
     model=None,
     collections: list = None,
     session_id: str = "",
+    owner_id: str = "",
     n_results: int = 3,
     gemini_api_key: str | None = None,
 ):
 
-    if not collections:
+    if not collections or not session_id or not owner_id:
 
         print(
             "[RAG] No collections loaded."
@@ -337,10 +352,7 @@ def search_all(
         return ""
 
 
-    print(
-        f"[RAG] Searching collections: "
-        f"{collections}"
-    )
+    logger.info("RAG search started | collection_count=%s", len(collections))
 
 
     # =====================================================
@@ -411,9 +423,7 @@ def search_all(
                     query_embedding
                 ],
 
-                where={
-                    "session_id": session_id
-                },
+                where=owner_session_filter(session_id, owner_id),
 
                 n_results=n_results
 
@@ -442,11 +452,7 @@ def search_all(
 
 
         except Exception as e:
-
-            print(
-                f"[RAG] Search error in "
-                f"{collection_name}: {e}"
-            )
+            logger.warning("RAG collection search failed | exception_type=%s", type(e).__name__)
 
 
     # =====================================================

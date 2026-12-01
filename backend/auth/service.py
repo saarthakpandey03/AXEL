@@ -6,9 +6,9 @@ from backend.schemas.auth import SignupRequest, SigninRequest
 from backend.database.mongo import users_collection
 from backend.auth.security import (
     hash_password,
-    create_access_token,
     verify_password,
 )
+from backend.auth.sessions import issue_auth_tokens
 
 
 async def signup_user(data: SignupRequest):
@@ -22,8 +22,8 @@ async def signup_user(data: SignupRequest):
 
     if existing_user:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered."
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unable to create account with those details."
         )
 
     # Hash password
@@ -46,17 +46,14 @@ async def signup_user(data: SignupRequest):
         user
     )
 
-    # Generate JWT
-    token = create_access_token(
-        {
-            "user_id": str(result.inserted_id),
-            "email": data.email,
-        }
-    )
+    user["_id"] = result.inserted_id
+    tokens = await issue_auth_tokens(user)
 
     return {
         "success": True,
-        "access_token": token,
+        "access_token": tokens["access_token"],
+        "_refresh_token": tokens["refresh_token"],
+        "_refresh_expires_at": tokens["refresh_expires_at"],
         "token_type": "bearer",
         "user": {
             "id": str(result.inserted_id),
@@ -89,16 +86,13 @@ async def signin_user(data: SigninRequest):
             detail="Invalid email or password."
         )
 
-    access_token = create_access_token(
-        {
-            "user_id": str(user["_id"]),
-            "email": user["email"],
-        }
-    )
+    tokens = await issue_auth_tokens(user)
 
     return {
         "success": True,
-        "access_token": access_token,
+        "access_token": tokens["access_token"],
+        "_refresh_token": tokens["refresh_token"],
+        "_refresh_expires_at": tokens["refresh_expires_at"],
         "token_type": "bearer",
         "user": {
             "id": str(user["_id"]),

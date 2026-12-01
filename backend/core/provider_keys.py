@@ -14,10 +14,12 @@ from backend.database.mongo import users_collection
 # supplies this value through its process environment, which load_dotenv leaves intact.
 load_dotenv()
 
-PROVIDERS = ("gemini", "groq")
+PROVIDERS = ("gemini", "groq", "openai", "nvidia")
 ENV_KEY_NAMES = {
     "gemini": "GEMINI_API_KEY",
     "groq": "GROQ_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "nvidia": "NVIDIA_API_KEY",
 }
 
 
@@ -176,6 +178,16 @@ def create_groq_client(api_key: str):
     return OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
 
 
+def create_openai_client(api_key: str):
+    from openai import OpenAI
+    return OpenAI(api_key=api_key, timeout=90, max_retries=0)
+
+
+def create_nvidia_client(api_key: str):
+    from openai import OpenAI
+    return OpenAI(api_key=api_key, base_url="https://integrate.api.nvidia.com/v1", timeout=90, max_retries=0)
+
+
 def safe_provider_error(provider: str, error: Exception) -> HTTPException:
     """Convert SDK failures to useful messages without echoing raw SDK data."""
     status_code = None
@@ -191,7 +203,7 @@ def safe_provider_error(provider: str, error: Exception) -> HTTPException:
         except (TypeError, ValueError):
             continue
 
-    label = "Gemini" if provider == "gemini" else "Groq"
+    label = {"gemini": "Gemini", "groq": "Groq", "openai": "OpenAI", "nvidia": "NVIDIA"}.get(provider, "AI")
     if status_code == 401:
         return HTTPException(400, f"The saved {label} API key was rejected. Update it or remove it to use AXEL's default key.")
     if status_code == 403:

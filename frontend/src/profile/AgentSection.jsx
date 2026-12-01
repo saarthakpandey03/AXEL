@@ -9,7 +9,7 @@ const getUser = () => {
         return JSON.parse(storedUser);
 
     } catch (error) {
-        console.error("Failed to load user:", error);
+        console.warn("Failed to load profile", error?.name || "unknown");
         return null;
     }
 };

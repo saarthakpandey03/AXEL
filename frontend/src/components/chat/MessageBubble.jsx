@@ -3,15 +3,37 @@ import {
     Copy,
     Pencil,
     Check,
+    Volume2,
     Download,
     ExternalLink,
+    AlertCircle,
+    Sparkles,
+    Image as ImageIcon,
 } from "lucide-react";
 
-import { useState } from "react";
-import { sendMessage } from "../../services/chatApi";
+import { useEffect, useState } from "react";
 import { formatMessageTime } from "../../utils/messageTime";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useSettings } from "../../context/SettingsContext";
+import { cancelSpeech, pauseSpeech, resumeSpeech, speakResponse } from "../../utils/speechSynthesis";
+import api from "../../services/api";
+
+function ImageQuota({ quota }) {
+    const [time, setTime] = useState(Date.now);
+    const deadline = quota.next_available
+        ? quota.receivedAt + (quota.next_available - quota.server_time) * 1000 : 0;
+    const remaining = Math.max(0, Math.ceil((deadline - time) / 1000));
+    useEffect(() => {
+        if (!remaining) return;
+        const timer = setTimeout(() => setTime(Date.now()), 1000);
+        return () => clearTimeout(timer);
+    }, [remaining]);
+    return <p className="mt-2 text-xs text-[#78716C] dark:text-[#9E9790]">
+        {remaining ? `Try again in ${Math.floor(remaining / 60)}m ${remaining % 60}s.`
+            : deadline ? "You can try again now." : `${quota.used}/${quota.limit} images used this hour at the time of this request.`}
+    </p>;
+}
 
 const MarkdownCode = ({ inline, className, children }) => {
     const language = /language-([\w-]+)/.exec(className || "")?.[1];
@@ -25,26 +47,78 @@ const MarkdownCode = ({ inline, className, children }) => {
 };
 
 const MessageBubble = ({
-    setMessages,
     message,
-    messages,
-    setIsTyping,
     isTyping,
-    activeChatId,
-    activeChatIdRef,
-    saveMessagesForChat,
+    onEdit,
+    onRetry,
+    onEditImage,
+    onSwitchToNvidia,
 }) => {
 
     const isUser = message.role === "user";
+    const displayedContent = message.type === "image" && message.imageUrl
+        ? "Image generated."
+        : message.content;
 
     const [copied, setCopied] = useState(false);
     const [editing, setEditing] = useState(false);
+    const [speaking, setSpeaking] = useState(false);
+    const [paused, setPaused] = useState(false);
+    const [imageLoadState, setImageLoadState] = useState({ url: "", src: "", failed: false });
+    const imageSrc = message.imageUrl && imageLoadState.url === message.imageUrl ? imageLoadState.src : "";
+    const imageLoadFailed = Boolean(message.imageUrl && imageLoadState.url === message.imageUrl && imageLoadState.failed);
+    const [attachmentImageSrc, setAttachmentImageSrc] = useState("");
+    const { speechPreferences } = useSettings();
+    useEffect(() => {
+        const stop = () => { setSpeaking(false); setPaused(false); };
+        window.addEventListener("axel-speech-stopped", stop);
+        return () => window.removeEventListener("axel-speech-stopped", stop);
+    }, []);
+    const toggleSpeak = () => {
+        if (speaking && !paused) { pauseSpeech(); setPaused(true); return; }
+        if (speaking && paused) { resumeSpeech(); setPaused(false); return; }
+        window.dispatchEvent(new Event("axel-speech-stopped"));
+        cancelSpeech();
+        setSpeaking(true);
+        speakResponse(displayedContent, speechPreferences, {
+            onEnd: () => { setSpeaking(false); setPaused(false); },
+            onError: () => { setSpeaking(false); setPaused(false); },
+        });
+    };
 
     const [editText, setEditText] = useState(
         message.content || ""
     );
 
     const attachment = message.attachment;
+
+    useEffect(() => {
+        if (!message.imageUrl) return undefined;
+        let objectUrl;
+        let disposed = false;
+        api.get(message.imageUrl, { responseType: "blob" }).then(({ data }) => {
+            if (disposed) return;
+            objectUrl = URL.createObjectURL(data);
+            setImageLoadState({ url: message.imageUrl, src: objectUrl, failed: false });
+        }).catch(() => {
+            if (!disposed) setImageLoadState({ url: message.imageUrl, src: "", failed: true });
+        });
+        return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    }, [message.imageUrl]);
+
+    useEffect(() => {
+        if (!attachment?.url || !attachment?.type?.startsWith("image/")) {
+            return undefined;
+        }
+        let objectUrl;
+        let disposed = false;
+        api.get(attachment.url, { responseType: "blob" }).then(({ data }) => {
+            if (disposed || !data.type?.startsWith("image/")) return;
+            objectUrl = URL.createObjectURL(data);
+            setAttachmentImageSrc(objectUrl);
+        }).catch(() => setAttachmentImageSrc(""));
+        return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    }, [attachment?.url, attachment?.type]);
 
 
     // =================================================
@@ -53,13 +127,11 @@ const MessageBubble = ({
 
     const handleCopy = async () => {
 
-        if (!message.content) return;
+        if (!displayedContent) return;
 
         try {
 
-            await navigator.clipboard.writeText(
-                message.content
-            );
+            await navigator.clipboard.writeText(displayedContent);
 
             setCopied(true);
 
@@ -69,10 +141,7 @@ const MessageBubble = ({
 
         } catch (error) {
 
-            console.error(
-                "Copy failed:",
-                error
-            );
+            console.warn("Copy action failed", error?.name || "unknown");
 
         }
     };
@@ -84,98 +153,10 @@ const MessageBubble = ({
 
     const handleUpdate = async () => {
 
-        const updatedText =
-            editText.trim();
-
-        if (!updatedText || isTyping) return;
-
-        const requestConversationId = activeChatIdRef?.current ?? activeChatId;
-        if (!requestConversationId) return;
-
-
-        const messageIndex =
-            messages.findIndex(
-                (item) =>
-                    item.id === message.id
-            );
-
-
-        if (messageIndex === -1) return;
-
-
-        const updatedMessages =
-            messages
-                .slice(0, messageIndex)
-                .concat({
-                    ...message,
-                    content: updatedText,
-                });
-
-
-        // Show updated user message
-        if (activeChatIdRef?.current === requestConversationId) {
-            setMessages(updatedMessages);
-        }
-        saveMessagesForChat?.(requestConversationId, updatedMessages);
-
+        const text = editText.trim();
+        if (!text || isTyping) return;
         setEditing(false);
-
-        // Show typing indicator
-        setIsTyping(true);
-
-
-        try {
-
-            const data =
-                await sendMessage(
-                    updatedText
-                );
-
-
-            const aiMessage = {
-
-                id: crypto.randomUUID(),
-
-                role: "assistant",
-                createdAt: Date.now(),
-
-                content:
-                    data?.answer ||
-                    data?.message ||
-                    "No response received.",
-            };
-
-            const completedMessages = [...updatedMessages, aiMessage];
-            if (activeChatIdRef?.current === requestConversationId) {
-                setMessages(completedMessages);
-            }
-            saveMessagesForChat?.(requestConversationId, completedMessages);
-
-
-        } catch (error) {
-
-            console.error(
-                "AI Update Error:",
-                error
-            );
-
-            const errorMessage = {
-                id: crypto.randomUUID(),
-                role: "assistant",
-                createdAt: Date.now(),
-                content: error.message || "The updated response could not be generated.",
-            };
-            const failedMessages = [...updatedMessages, errorMessage];
-            if (activeChatIdRef?.current === requestConversationId) {
-                setMessages(failedMessages);
-            }
-            saveMessagesForChat?.(requestConversationId, failedMessages);
-
-        } finally {
-
-            setIsTyping(false);
-
-        }
+        onEdit(message, text);
     };
 
 
@@ -348,10 +329,8 @@ const MessageBubble = ({
                                             "
                                         >
 
-                                            <img
-                                                src={
-                                                    attachment.url
-                                                }
+                                            {attachmentImageSrc && <img
+                                                src={attachmentImageSrc}
                                                 alt={
                                                     attachment.name ||
                                                     "Uploaded image"
@@ -363,7 +342,7 @@ const MessageBubble = ({
                                                     rounded-2xl
                                                     object-contain
                                                 "
-                                            />
+                                            />}
 
                                         </div>
 
@@ -648,6 +627,7 @@ const MessageBubble = ({
                             "
                         >
 
+
                             <textarea
                                 value={
                                     editText
@@ -746,7 +726,68 @@ const MessageBubble = ({
                            NORMAL TEXT
                         ================================================= */
 
-                        message.content && (
+                        message.type === "image" ? (
+                            <div className="space-y-2">
+                                {message.imageQuota && <ImageQuota quota={message.imageQuota} />}
+                                {message.generating || (message.imageUrl && !imageSrc && !imageLoadFailed) ? (
+                                    <div
+                                        role="status"
+                                        aria-label="Creating your image"
+                                        className="axel-image-loading-surface relative isolate flex w-full max-w-[28rem] items-center justify-center overflow-hidden rounded-2xl border border-[#E5E0D8] bg-[#F3F1EC] text-[#78716C] dark:border-[#36322E] dark:bg-[#242220] dark:text-[#9E9790]"
+                                        style={{ aspectRatio: message.aspectRatio?.replace(":", " / ") || "1 / 1" }}
+                                    >
+                                        <div className="axel-image-loading-content relative z-10 flex flex-col items-center gap-5 px-6 text-center">
+                                            <div className="axel-image-orb relative flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-[1.6rem] border border-[#0F766E]/15 bg-white/70 text-[#0F766E] shadow-[0_10px_32px_-16px_rgba(15,118,110,.6)] dark:border-[#14B8A6]/20 dark:bg-[#181716]/70 dark:text-[#5EEAD4]">
+                                                <span className="axel-image-orb-ring absolute inset-1 rounded-[1.25rem] border border-[#0F766E]/20 dark:border-[#14B8A6]/25" />
+                                                <ImageIcon size={26} strokeWidth={1.6} />
+                                                <Sparkles size={13} className="axel-image-orb-sparkle absolute -right-1 -top-1 rounded-full bg-[#FAF9F6] p-0.5 text-[#0F766E] dark:bg-[#242220] dark:text-[#5EEAD4]" />
+                                            </div>
+                                            <div>
+                                                <p className="font-medium text-[#292521] dark:text-[#E8E4DE]">{{ preparing: "Preparing image...", creating: "Creating your image...", finalizing: "Finalizing image..." }[message.stage] || "Creating your image..."}</p>
+                                                <p className="mt-1.5 text-xs">AXEL is shaping the image. This can take a little while.</p>
+                                            </div>
+                                            <div className="h-1 w-40 overflow-hidden rounded-full bg-[#E5E0D8]/80 dark:bg-[#36322E]">
+                                                <div className="axel-image-progress-indicator h-full w-1/3 rounded-full bg-[#0F766E] dark:bg-[#14B8A6]" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : message.failed || imageLoadFailed ? (
+                                    <div
+                                        role="alert"
+                                        className="flex w-full max-w-[28rem] items-center justify-center overflow-hidden rounded-2xl border border-[#E5E0D8] bg-[#F3F1EC] p-6 text-center dark:border-[#36322E] dark:bg-[#242220]"
+                                        style={{ aspectRatio: message.aspectRatio?.replace(":", " / ") || "1 / 1" }}
+                                    >
+                                        <div className="flex max-w-sm flex-col items-center gap-3">
+                                            <AlertCircle size={24} className="text-[#B45345] dark:text-[#F28B82]" />
+                                            <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F3EF]">Generation failed</p>
+                                            <p className="text-sm text-[#44403C] dark:text-[#D4CECA]">
+                                                {message.failed ? message.content : "Could not load the saved image."}
+                                            </p>
+                                            {message.alternativeReason && <p className="text-xs text-[#78716C] dark:text-[#9E9790]">{message.alternativeReason}</p>}
+                                            {message.canSwitchToNvidia ? (
+                                                <button type="button" onClick={() => onSwitchToNvidia?.(message)} className="rounded-lg bg-[#0F766E] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]">Switch to NVIDIA</button>
+                                            ) : !message.providerUnsupported && (
+                                                <button type="button" onClick={() => onRetry?.(message)} className="rounded-lg bg-[#0F766E] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]">Retry</button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : imageSrc ? (
+                                    <div className="w-full max-w-[28rem]">
+                                        <img
+                                            src={imageSrc}
+                                            alt="Generated image"
+                                            className="axel-generated-image block w-full rounded-2xl border border-[#E5E0D8] object-contain dark:border-[#36322E]"
+                                            style={{ aspectRatio: message.aspectRatio?.replace(":", " / ") || "1 / 1" }}
+                                        />
+                                        <p className="mt-2 text-xs text-[#78716C] dark:text-[#9E9790]">Image generated.</p>
+                                    </div>
+                                ) : null}
+                            </div>
+                        ) : (
+                            <>
+                                {message.imageQuota && <ImageQuota quota={message.imageQuota} />}
+                                {imageSrc && <img src={imageSrc} alt={message.content || "Generated image"} className="mb-3 max-h-[70vh] max-w-full rounded-2xl border border-[#E5E0D8] object-contain dark:border-[#36322E]" />}
+                            {message.content && (
 
                             <div
                                 className={isUser ? "whitespace-pre-wrap" : "axel-markdown"}
@@ -760,6 +801,8 @@ const MessageBubble = ({
                                 >{message.content}</ReactMarkdown>}
                             </div>
 
+                        )}
+                            </>
                         )
 
                     )}
@@ -768,6 +811,8 @@ const MessageBubble = ({
 
                 <div className={`axel-chat-timestamp mt-1 px-1 text-[11px] text-[#A8A29E] dark:text-[#807A74] ${isUser ? "text-right" : "text-left"}`}>
                     {formatMessageTime(message)}
+                    {message.interrupted && " · Interrupted"}
+                    {message.streaming && " · Responding…"}
                 </div>
 
 
@@ -776,7 +821,7 @@ const MessageBubble = ({
                 ================================================= */}
 
                 {!editing &&
-                    message.content && (
+                    (message.content || message.type === "image") && (
 
                         <div
                             className={`mt-1 flex gap-1 opacity-100 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 ${
@@ -828,6 +873,15 @@ const MessageBubble = ({
                                 )}
 
                             </button>
+
+                            {!isUser && <>
+                                {!message.streaming && !(message.type === "image" && message.failed) && <button type="button" onClick={() => onRetry?.(message)} title={message.interrupted || message.failed ? "Retry" : "Regenerate"} aria-label={message.interrupted || message.failed ? "Retry response" : "Regenerate response"} className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]">{message.interrupted || message.failed ? "↻" : "⟳"}</button>}
+                                {!message.streaming && message.type === "image" && message.imageUrl && <button type="button" onClick={() => onEditImage?.(message)} title="Edit this image" aria-label="Edit this image" className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]"><Pencil size={14} /></button>}
+                                <button type="button" onClick={toggleSpeak} title={speaking ? (paused ? "Resume" : "Pause") : "Listen"} aria-label={speaking ? (paused ? "Resume" : "Pause") : "Listen"} className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]">
+                                    <Volume2 size={14} className={speaking && !paused ? "text-[#0F766E] dark:text-[#14B8A6]" : ""} />
+                                </button>
+                                {speaking && <button type="button" onClick={() => { cancelSpeech(); window.dispatchEvent(new Event("axel-speech-stopped")); }} title="Stop" aria-label="Stop" className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-[#EAE6DF] hover:text-[#1C1917] dark:text-[#9E9790] dark:hover:bg-[#2B2825] dark:hover:text-[#F5F3EF]">■</button>}
+                            </>}
 
 
                             {/* EDIT */}

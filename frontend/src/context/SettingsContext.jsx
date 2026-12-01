@@ -5,6 +5,7 @@ import {
     useState,
 } from "react";
 import { DEFAULT_SPEECH_PREFERENCES } from "../utils/speechSynthesis";
+import { removeAccountStorageItem } from "../utils/accountStorage";
 
 const SettingsContext = createContext(null);
 
@@ -225,10 +226,7 @@ export const SettingsProvider = ({ children }) => {
             );
 
         } catch (error) {
-            console.error(
-                "Notification sound failed:",
-                error
-            );
+            console.warn("Notification sound failed", error?.name || "unknown");
         }
     };
 
@@ -237,8 +235,8 @@ export const SettingsProvider = ({ children }) => {
 
     const clearHistory = () => {
 
-        localStorage.removeItem("axel_messages");
-        localStorage.removeItem("axel_recent_chats");
+        removeAccountStorageItem("axel_messages");
+        removeAccountStorageItem("axel_recent_chats");
     };
 
 

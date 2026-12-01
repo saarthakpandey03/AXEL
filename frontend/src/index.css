@@ -626,3 +626,116 @@ html.dark .border-blue-900,
 html.dark .border-blue-800 {
   border-color: color-mix(in srgb, var(--axel-primary) 30%, transparent);
 }
+
+/* Keep native selection and keyboard handling; supporting browsers draw the menu
+   in the top layer, above the composer even on short viewports. */
+.axel-model-select:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+@keyframes axel-image-progress {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(320%); }
+}
+.axel-image-progress-indicator {
+  animation: axel-image-progress 1.6s ease-in-out infinite;
+}
+
+.axel-image-loading-surface::before,
+.axel-image-loading-surface::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+.axel-image-loading-surface::before {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(15, 118, 110, .11), transparent 48%),
+    linear-gradient(135deg, rgba(255, 255, 255, .32), transparent 54%);
+}
+.axel-image-loading-surface::after {
+  transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, .34) 48%, transparent 70%);
+  animation: axel-image-shimmer 2.8s ease-in-out infinite;
+}
+.axel-image-orb {
+  animation: axel-image-orb 3s ease-in-out infinite;
+}
+.axel-image-orb-ring {
+  animation: axel-image-orb-ring 3s ease-in-out infinite;
+}
+.axel-image-orb-sparkle {
+  animation: axel-image-sparkle 2.4s ease-in-out infinite;
+}
+.axel-generated-image {
+  animation: axel-image-reveal .24s ease-out both;
+}
+@keyframes axel-image-shimmer {
+  to { transform: translateX(100%); }
+}
+@keyframes axel-image-orb {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.025); }
+}
+@keyframes axel-image-orb-ring {
+  0%, 100% { opacity: .55; transform: scale(.96); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+@keyframes axel-image-sparkle {
+  0%, 100% { opacity: .65; transform: rotate(0) scale(.9); }
+  50% { opacity: 1; transform: rotate(12deg) scale(1.1); }
+}
+@keyframes axel-image-reveal {
+  from { opacity: 0; transform: scale(.99); }
+  to { opacity: 1; transform: scale(1); }
+}
+.dark .axel-image-loading-surface::before {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(20, 184, 166, .12), transparent 48%),
+    linear-gradient(135deg, rgba(255, 255, 255, .035), transparent 54%);
+}
+.dark .axel-image-loading-surface::after {
+  background: linear-gradient(105deg, transparent 25%, rgba(94, 234, 212, .1) 48%, transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .axel-image-progress-indicator {
+    animation: none;
+    opacity: .55;
+  }
+  .axel-image-loading-surface::after,
+  .axel-image-orb,
+  .axel-image-orb-ring,
+  .axel-image-orb-sparkle,
+  .axel-generated-image {
+    animation: none;
+  }
+}
+@supports (appearance: base-select) {
+  .axel-model-select,
+  .axel-model-select::picker(select) {
+    appearance: base-select;
+  }
+  .axel-model-select::picker(select) {
+    border: 1px solid #e5e0d8;
+    border-radius: .75rem;
+    padding: .25rem;
+    margin-block: .25rem;
+    background: #faf9f6;
+    color: #1c1917;
+    box-shadow: 0 6px 22px #1c19171c;
+    opacity: 0;
+    transition: opacity .12s ease, display .12s allow-discrete, overlay .12s allow-discrete;
+  }
+  .axel-model-select:open::picker(select) { opacity: 1; }
+  @starting-style { .axel-model-select:open::picker(select) { opacity: 0; } }
+  .axel-model-provider select::picker-icon { display: none; }
+  .axel-model-select option { padding: .5rem .75rem; border-radius: .5rem; }
+  .axel-model-select option:checked { background: #e6f2f0; color: #0f766e; }
+  .dark .axel-model-select::picker(select) { background: #242220; border-color: #36322e; color: #f5f3ef; }
+  .dark .axel-model-select option:checked { background: #182c29; color: #5eead4; }
+  @media (prefers-reduced-motion: reduce) {
+    .axel-model-select::picker(select) { transition: none; }
+  }
+}

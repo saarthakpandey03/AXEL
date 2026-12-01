@@ -4,12 +4,6 @@ from pypdf import PdfReader
 
 def parse(file_path: str):
 
-    print("\n========== PDF PARSER ==========")
-    print("File path:", file_path)
-    print("File exists:", os.path.exists(file_path))
-    print("================================\n")
-
-
     if not os.path.exists(file_path):
 
         raise FileNotFoundError(
@@ -23,11 +17,7 @@ def parse(file_path: str):
             file_path
         )
 
-    except Exception as e:
-
-        print(
-            f"[PDF OPEN ERROR] {type(e).__name__}: {str(e)}"
-        )
+    except Exception:
 
         raise RuntimeError(
             f"Unable to open PDF: {str(e)}"
@@ -51,26 +41,13 @@ def parse(file_path: str):
                     page_text.strip()
                 )
 
-        except Exception as e:
-
-            print(
-                f"[PDF PAGE {index + 1} ERROR] "
-                f"{type(e).__name__}: {str(e)}"
-            )
+        except Exception:
+            continue
 
 
     result = "\n".join(
         text
     ).strip()
-
-
-    print(
-        f"PDF pages: {len(reader.pages)}"
-    )
-
-    print(
-        f"Extracted text length: {len(result)}"
-    )
 
 
     if not result:

@@ -6,11 +6,10 @@ import { formatMessageDay, getMessageDayKey } from "../../utils/messageTime";
 const ChatWindow = ({
     messages,
     isTyping,
-    setMessages,
-    setIsTyping,
-    activeChatId,
-    activeChatIdRef,
-    saveMessagesForChat,
+    onEdit,
+    onRetry,
+    onEditImage,
+    onSwitchToNvidia,
 }) => {
 
     const bottomRef = useRef(null);
@@ -62,19 +61,17 @@ const ChatWindow = ({
                             )}
                             <MessageBubble
                                 message={message}
-                                messages={messages}
-                                setMessages={setMessages}
-                                setIsTyping={setIsTyping}
+                                onEdit={onEdit}
+                                onRetry={onRetry}
+                                onEditImage={onEditImage}
+                                onSwitchToNvidia={onSwitchToNvidia}
                                 isTyping={isTyping}
-                                activeChatId={activeChatId}
-                                activeChatIdRef={activeChatIdRef}
-                                saveMessagesForChat={saveMessagesForChat}
                             />
                         </div>
                     );
                 })}
 
-                {isTyping && <TypingIndicator />}
+                {isTyping && !messages.some((item) => item.streaming || item.generating) && <TypingIndicator />}
 
                 <div ref={bottomRef} />
 

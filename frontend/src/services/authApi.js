@@ -1,4 +1,5 @@
 import api from "./api";
+import { clearAuthenticationStorage } from "../utils/accountStorage";
 
 export const signup = async(data) =>{
     const response = await api.post(
@@ -14,4 +15,14 @@ export const signin = async(data) => {
         data
     );
     return response.data;
+};
+
+export const endSession = async () => {
+    try {
+        await api.post("/auth/logout", {});
+    } catch {
+        // Clear local credentials even if the backend is unreachable.
+    } finally {
+        clearAuthenticationStorage();
+    }
 };

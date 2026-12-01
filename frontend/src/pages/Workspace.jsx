@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from "react";
 
 import WorkspaceLayout from "../layouts/WorkspaceLayout";
 import { useSettings } from "../context/SettingsContext";
+import api from "../services/api";
+import {
+    getAccountId,
+    getAccountStorageItem,
+    getAccountStorageKey,
+    isAccountChangeStorageEvent,
+} from "../utils/accountStorage";
 
 // =================================================
 // Remove duplicate messages
@@ -82,19 +89,28 @@ const normalizeRecentChats = (chats) => {
     });
 };
 
-const getInitialActiveId = () => localStorage.getItem("active_chat_id");
+const parseStoredList = (value) => {
+    try {
+        const parsed = JSON.parse(value || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
+
+const getInitialActiveId = () => getAccountStorageItem("active_chat_id");
 
 const getInitialMessages = () => {
     try {
         const activeId = getInitialActiveId();
         if (activeId) {
-            const chats = JSON.parse(localStorage.getItem("axel_recent_chats") || "[]");
+            const chats = JSON.parse(getAccountStorageItem("axel_recent_chats", "[]"));
             const activeChat = chats.find((chat) => chat?.id === activeId || chat?.sessionId === activeId);
             return removeDuplicateMessages(activeChat?.messages || []);
         }
-        return removeDuplicateMessages(JSON.parse(localStorage.getItem("axel_messages") || "[]"));
+        return removeDuplicateMessages(JSON.parse(getAccountStorageItem("axel_messages", "[]")));
     } catch (error) {
-        console.error("Failed to load messages:", error);
+        console.warn("Failed to load conversation messages", error?.response?.status || error?.name || "unknown");
         return [];
     }
 };
@@ -154,9 +170,7 @@ const Workspace = () => {
             try {
 
                 const saved =
-                    localStorage.getItem(
-                        "axel_recent_chats"
-                    );
+                        getAccountStorageItem("axel_recent_chats");
 
                 if (!saved) {
                     return [];
@@ -170,25 +184,75 @@ const Workspace = () => {
                         parsed
                     );
 
-                localStorage.setItem(
-                    "axel_recent_chats",
-                    JSON.stringify(normalized)
-                );
+                // Legacy unscoped chat caches are deliberately not imported: their owner
+                // cannot be proven from browser storage alone.
 
                 return normalized;
 
             } catch (error) {
 
-                console.error(
-                    "Failed to load recent chats:",
-                    error
-                );
+                console.warn("Failed to load recent chats", error?.name || "unknown");
 
                 return [];
 
             }
 
         });
+
+    useEffect(() => {
+        const accountId = getAccountId();
+        const token = localStorage.getItem("token");
+        if (!accountId || !token) return undefined;
+        let active = true;
+
+        api.get("/api/chat/conversations", {
+            headers: { Authorization: `Bearer ${token}` },
+        }).then(({ data }) => {
+            if (!active || getAccountId() !== accountId || localStorage.getItem("token") !== token) return;
+            const owned = (data?.conversations || []).map((conversation) => ({
+                id: conversation.session_id,
+                sessionId: conversation.session_id,
+                title: conversation.title || "New Chat",
+                messages: conversation.messages || [],
+                updatedAt: conversation.updated_at ? new Date(conversation.updated_at).getTime() : Date.now(),
+                pinned: false,
+            }));
+            const deletedIds = parseStoredList(getAccountStorageItem("deleted_chat_ids", "[]"));
+            const deletedSet = new Set(deletedIds);
+            const visibleOwned = owned.filter((chat) => !deletedSet.has(chat.sessionId));
+            const ownedIds = new Set(visibleOwned.map((chat) => chat.sessionId));
+            const cacheKey = getAccountStorageKey("axel_recent_chats", accountId);
+            const scopedCache = parseStoredList(cacheKey ? localStorage.getItem(cacheKey) : null);
+            setRecentChats((previous) => {
+                const localChats = [...scopedCache, ...previous];
+                const cacheBySession = new Map(localChats
+                    .filter((chat) => ownedIds.has(chat.sessionId || chat.id))
+                    .map((chat) => [chat.sessionId || chat.id, chat]));
+                const refreshed = visibleOwned.map((chat) => {
+                    const cached = cacheBySession.get(chat.sessionId);
+                    return cached ? {
+                        ...chat,
+                        ...cached,
+                        sessionId: chat.sessionId,
+                        messages: cached.messages?.length ? cached.messages : chat.messages,
+                    } : chat;
+                }).filter((chat) => chat.messages.length > 0);
+                const recovered = localChats.filter((chat) =>
+                    !ownedIds.has(chat.sessionId || chat.id) && !deletedSet.has(chat.sessionId || chat.id)
+                );
+                const unique = new Map();
+                [...refreshed, ...recovered].forEach((chat) => unique.set(chat.sessionId || chat.id, chat));
+                return [...unique.values()];
+            });
+        }).catch((error) => {
+            // Keep the already account-partitioned local cache when the backend is unavailable.
+            if (active && error?.response?.status !== 401) {
+                console.warn("Unable to refresh this account's chat list from the backend.");
+            }
+        });
+
+        return () => { active = false; };
+    }, []);
 
     const saveMessagesForChat = (chatId, chatMessages) => {
         if (!chatId) return;
@@ -215,12 +279,9 @@ const Workspace = () => {
                 messages
             );
 
-        localStorage.setItem(
-            "axel_messages",
-            JSON.stringify(
-                cleanedMessages
-            )
-        );
+        const accountId = getAccountId();
+        if (!accountId) return;
+        localStorage.setItem(`axel:user:${encodeURIComponent(accountId)}:axel_messages`, JSON.stringify(cleanedMessages));
 
     }, [
         messages,
@@ -234,12 +295,9 @@ const Workspace = () => {
 
     useEffect(() => {
 
-        localStorage.setItem(
-            "axel_recent_chats",
-            JSON.stringify(
-                recentChats
-            )
-        );
+        const accountId = getAccountId();
+        if (!accountId) return;
+        localStorage.setItem(`axel:user:${encodeURIComponent(accountId)}:axel_recent_chats`, JSON.stringify(recentChats));
 
     }, [
         recentChats
@@ -257,31 +315,47 @@ const Workspace = () => {
         changeActiveChatId(null);
         setChatGeneration((generation) => generation + 1);
 
-        localStorage.removeItem(
-            "session_id"
-        );
+        const accountId = getAccountId();
+        if (accountId) localStorage.removeItem(`axel:user:${encodeURIComponent(accountId)}:session_id`);
 
-        localStorage.removeItem(
-            "axel_messages"
-        );
+        if (accountId) localStorage.removeItem(`axel:user:${encodeURIComponent(accountId)}:axel_messages`);
 
-        localStorage.removeItem("active_chat_id");
-        try {
-            const user = JSON.parse(localStorage.getItem("user") || "null");
-            const userId = user?.id || user?._id || user?.email;
-            if (userId) localStorage.removeItem(`axel_session_${userId}`);
-        } catch {
-            // Session cleanup is best-effort if local user data is malformed.
-        }
+        if (accountId) localStorage.removeItem(`axel:user:${encodeURIComponent(accountId)}:active_chat_id`);
 
     };
 
     const handleDeleteChat = (chat) => {
+        const deletedId = chat.sessionId || chat.id;
+        const accountId = getAccountId();
+        if (accountId && deletedId) {
+            const savedIds = parseStoredList(getAccountStorageItem("deleted_chat_ids", "[]"));
+            const deletedIds = new Set(savedIds);
+            deletedIds.add(deletedId);
+            localStorage.setItem(`axel:user:${encodeURIComponent(accountId)}:deleted_chat_ids`, JSON.stringify([...deletedIds]));
+        }
         setRecentChats((previous) => previous.filter((item) => item.id !== chat.id));
         if (activeChatId === chat.id || activeChatId === chat.sessionId) {
             handleNewChat();
         }
     };
+
+    useEffect(() => {
+        const leaveWorkspace = () => {
+            setMessages([]);
+            setRecentChats([]);
+            changeActiveChatId(null);
+            window.location.replace("/signin");
+        };
+        const onStorage = (event) => {
+            if (isAccountChangeStorageEvent(event)) leaveWorkspace();
+        };
+        window.addEventListener("axel:account-changing", leaveWorkspace);
+        window.addEventListener("storage", onStorage);
+        return () => {
+            window.removeEventListener("axel:account-changing", leaveWorkspace);
+            window.removeEventListener("storage", onStorage);
+        };
+    }, []);
 
 
     // =================================================

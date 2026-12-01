@@ -138,7 +138,7 @@ const SettingsPanel = ({ onBack }) => {
                 if (voiceTestRunRef.current === runId) setVoiceTestState("done");
             },
             onError: (error) => {
-                console.error("Voice preview failed:", error);
+                console.warn("Voice preview failed", error?.name || "unknown");
                 if (voiceTestRunRef.current === runId) setVoiceTestState("error");
             },
         });
