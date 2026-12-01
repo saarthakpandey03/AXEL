@@ -17,7 +17,7 @@ import {
 
 import { getSessionId, sendMessage, readChatStream } from "../../services/chatApi";
 import api from "../../services/api";
-import { checkImageEligibility, generateImage } from "../../services/imageApi";
+import { checkImageEligibility, fetchAuthenticatedImage, generateImage } from "../../services/imageApi";
 import { useSettings } from "../../context/SettingsContext";
 import { cancelSpeech, speakResponse } from "../../utils/speechSynthesis";
 import { classifyImageOperation, isImageFile } from "../../utils/imageOperation";
@@ -40,10 +40,7 @@ function imageQuota(status) {
 }
 
 async function fetchImageFile(imageUrl, filename = "axel-image-edit.png") {
-  const { data: blob } = await api.get(imageUrl, { responseType: "blob" });
-  if (!blob.type?.startsWith("image/")) {
-    throw new Error("The saved image could not be loaded for editing.");
-  }
+  const blob = await fetchAuthenticatedImage(imageUrl);
   const extension = blob.type === "image/jpeg" ? "jpg" : blob.type.split("/")[1] || "png";
   const safeBaseName = filename.replace(/\.[^.]+$/, "") || "axel-image-edit";
   const safeFilename = `${safeBaseName}.${extension}`;
@@ -705,7 +702,7 @@ const ChatInput = ({
                 name: sourceFile.name,
                 type: sourceFile.type,
                 isImage: true,
-                url: data.source_image_url || previewUrl,
+                ...(data.source_image_url ? { url: data.source_image_url } : {}),
             } : retryableSource;
             if (sourceAttachment) userMessage = { ...userMessage, attachment: sourceAttachment };
             const aiMessage = {
@@ -919,7 +916,6 @@ const ChatInput = ({
           type: fileToSend.type || "application/octet-stream",
           isImage: fileToSend.type?.startsWith("image/") || false,
           isPdf: fileToSend.name.toLowerCase().endsWith(".pdf"),
-          url: previewUrl || undefined,
         };
       }
 
@@ -1006,9 +1002,7 @@ const ChatInput = ({
           type: savedAttachment.type || fileToSend.type || "application/octet-stream",
           isImage: savedAttachment.isImage ?? fileToSend.type?.startsWith("image/"),
           isPdf: savedAttachment.isPdf ?? fileToSend.name.toLowerCase().endsWith(".pdf"),
-          url: savedAttachment.url
-            ? new URL(savedAttachment.url, api.defaults.baseURL).toString()
-            : undefined,
+          url: savedAttachment.url || undefined,
         };
 
         userMessage = { ...userMessage, attachment };

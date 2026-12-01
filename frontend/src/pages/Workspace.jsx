@@ -14,6 +14,51 @@ import {
 // Remove duplicate messages
 // =================================================
 
+const persistentImageRoute = (value) => {
+    if (typeof value !== "string" || !value || /^(?:blob:|data:)/i.test(value)) return undefined;
+    try {
+        const parsed = new URL(value, window.location.origin);
+        if (!/^\/(?:generated-images|attachments)\//.test(parsed.pathname)) return undefined;
+        const sessionId = parsed.searchParams.get("session_id");
+        return `${parsed.pathname}${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ""}`;
+    } catch {
+        return undefined;
+    }
+};
+
+const normalizeCachedImageReferences = (messages) => (Array.isArray(messages) ? messages : []).map((message) => {
+    if (!message) return message;
+    const normalized = { ...message };
+    if (message.imageUrl) {
+        const imageUrl = persistentImageRoute(message.imageUrl);
+        if (imageUrl) normalized.imageUrl = imageUrl;
+        else delete normalized.imageUrl;
+    }
+    if (message.attachment?.isImage || message.attachment?.type?.startsWith("image/")) {
+        const url = persistentImageRoute(message.attachment.url);
+        normalized.attachment = { ...message.attachment };
+        if (url) normalized.attachment.url = url;
+        else delete normalized.attachment.url;
+    }
+    return normalized;
+});
+
+const mergeCachedAndPersistedMessages = (cachedMessages, persistedMessages) => {
+    const persistedById = new Map((persistedMessages || []).filter((message) => message?.id).map((message) => [message.id, message]));
+    const merged = normalizeCachedImageReferences(cachedMessages).map((cached) => {
+        const persisted = cached?.id ? persistedById.get(cached.id) : null;
+        if (!persisted) return cached;
+        persistedById.delete(cached.id);
+        const result = { ...persisted, ...cached };
+        if (persisted.imageUrl) result.imageUrl = persistentImageRoute(persisted.imageUrl);
+        if (persisted.attachment?.url && (persisted.attachment.isImage || persisted.attachment.type?.startsWith("image/"))) {
+            result.attachment = { ...cached.attachment, ...persisted.attachment };
+        }
+        return result;
+    });
+    return removeDuplicateMessages([...merged, ...normalizeCachedImageReferences([...persistedById.values()])]);
+};
+
 const removeDuplicateMessages = (messages) => {
     if (!Array.isArray(messages)) {
         return [];
@@ -77,9 +122,7 @@ const normalizeRecentChats = (chats) => {
                 "New Chat",
 
             messages:
-                Array.isArray(chat?.messages)
-                    ? chat.messages
-                    : [],
+                normalizeCachedImageReferences(chat?.messages || []),
 
             pinned:
                 Boolean(chat?.pinned),
@@ -106,9 +149,9 @@ const getInitialMessages = () => {
         if (activeId) {
             const chats = JSON.parse(getAccountStorageItem("axel_recent_chats", "[]"));
             const activeChat = chats.find((chat) => chat?.id === activeId || chat?.sessionId === activeId);
-            return removeDuplicateMessages(activeChat?.messages || []);
+            return removeDuplicateMessages(normalizeCachedImageReferences(activeChat?.messages || []));
         }
-        return removeDuplicateMessages(JSON.parse(getAccountStorageItem("axel_messages", "[]")));
+        return removeDuplicateMessages(normalizeCachedImageReferences(JSON.parse(getAccountStorageItem("axel_messages", "[]"))));
     } catch (error) {
         console.warn("Failed to load conversation messages", error?.response?.status || error?.name || "unknown");
         return [];
@@ -223,6 +266,16 @@ const Workspace = () => {
             const ownedIds = new Set(visibleOwned.map((chat) => chat.sessionId));
             const cacheKey = getAccountStorageKey("axel_recent_chats", accountId);
             const scopedCache = parseStoredList(cacheKey ? localStorage.getItem(cacheKey) : null);
+            const activeOwned = visibleOwned.find((chat) => chat.sessionId === activeChatIdRef.current);
+            if (activeOwned) {
+                const activeCached = scopedCache.find((chat) => (chat.sessionId || chat.id) === activeOwned.sessionId);
+                setMessages((current) => activeChatIdRef.current === activeOwned.sessionId
+                    ? mergeCachedAndPersistedMessages(
+                        activeCached?.messages?.length ? activeCached.messages : current,
+                        activeOwned.messages,
+                    )
+                    : current);
+            }
             setRecentChats((previous) => {
                 const localChats = [...scopedCache, ...previous];
                 const cacheBySession = new Map(localChats
@@ -234,12 +287,12 @@ const Workspace = () => {
                         ...chat,
                         ...cached,
                         sessionId: chat.sessionId,
-                        messages: cached.messages?.length ? cached.messages : chat.messages,
+                        messages: mergeCachedAndPersistedMessages(cached.messages, chat.messages),
                     } : chat;
                 }).filter((chat) => chat.messages.length > 0);
                 const recovered = localChats.filter((chat) =>
                     !ownedIds.has(chat.sessionId || chat.id) && !deletedSet.has(chat.sessionId || chat.id)
-                );
+                ).map((chat) => ({ ...chat, messages: normalizeCachedImageReferences(chat.messages) }));
                 const unique = new Map();
                 [...refreshed, ...recovered].forEach((chat) => unique.set(chat.sessionId || chat.id, chat));
                 return [...unique.values()];

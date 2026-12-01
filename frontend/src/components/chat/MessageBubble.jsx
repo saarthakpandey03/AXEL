@@ -9,15 +9,18 @@ import {
     AlertCircle,
     Sparkles,
     Image as ImageIcon,
+    ArrowLeft,
+    Share2,
 } from "lucide-react";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatMessageTime } from "../../utils/messageTime";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSettings } from "../../context/SettingsContext";
 import { cancelSpeech, pauseSpeech, resumeSpeech, speakResponse } from "../../utils/speechSynthesis";
-import api from "../../services/api";
+import useAuthenticatedImage from "../../hooks/useAuthenticatedImage";
 
 function ImageQuota({ quota }) {
     const [time, setTime] = useState(Date.now);
@@ -46,6 +49,28 @@ const MarkdownCode = ({ inline, className, children }) => {
     </div>;
 };
 
+function imageExtension(blob) {
+    const subtype = blob?.type?.split("/")[1]?.toLowerCase();
+    if (subtype === "jpeg") return "jpg";
+    return subtype && /^[a-z0-9.+-]+$/.test(subtype) ? subtype : "png";
+}
+
+function withImageExtension(filename, blob) {
+    const baseName = String(filename || "axel-image").replace(/\.[^.]+$/, "") || "axel-image";
+    return `${baseName}.${imageExtension(blob)}`;
+}
+
+function downloadImageBlob(blob, filename) {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = withImageExtension(filename, blob);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 const MessageBubble = ({
     message,
     isTyping,
@@ -64,11 +89,23 @@ const MessageBubble = ({
     const [editing, setEditing] = useState(false);
     const [speaking, setSpeaking] = useState(false);
     const [paused, setPaused] = useState(false);
-    const [imageLoadState, setImageLoadState] = useState({ url: "", src: "", failed: false });
-    const imageSrc = message.imageUrl && imageLoadState.url === message.imageUrl ? imageLoadState.src : "";
-    const imageLoadFailed = Boolean(message.imageUrl && imageLoadState.url === message.imageUrl && imageLoadState.failed);
-    const [attachmentImageSrc, setAttachmentImageSrc] = useState("");
+    const generatedImage = useAuthenticatedImage(message.imageUrl || null);
     const { speechPreferences } = useSettings();
+    const [previewImage, setPreviewImage] = useState(null);
+    const [previewClosing, setPreviewClosing] = useState(false);
+    const [previewFeedback, setPreviewFeedback] = useState("");
+    const previewDialogRef = useRef(null);
+    const previewCloseTimerRef = useRef(null);
+    const closePreviewRef = useRef(null);
+    const imageSrc = generatedImage.src;
+    const imageLoadFailed = Boolean(message.imageUrl && generatedImage.error);
+    const attachment = message.attachment;
+    const attachmentImage = useAuthenticatedImage(
+        attachment?.url && (attachment?.isImage || attachment?.type?.startsWith("image/"))
+            ? attachment.url
+            : null,
+    );
+    const attachmentImageSrc = attachmentImage.src;
     useEffect(() => {
         const stop = () => { setSpeaking(false); setPaused(false); };
         window.addEventListener("axel-speech-stopped", stop);
@@ -90,35 +127,107 @@ const MessageBubble = ({
         message.content || ""
     );
 
-    const attachment = message.attachment;
+    const openImagePreview = (src, blob, filename, label) => {
+        if (!src || !blob) return;
+        window.clearTimeout(previewCloseTimerRef.current);
+        previewCloseTimerRef.current = null;
+        setPreviewClosing(false);
+        setPreviewFeedback("");
+        setPreviewImage({ src, blob, filename, label });
+    };
 
-    useEffect(() => {
-        if (!message.imageUrl) return undefined;
-        let objectUrl;
-        let disposed = false;
-        api.get(message.imageUrl, { responseType: "blob" }).then(({ data }) => {
-            if (disposed) return;
-            objectUrl = URL.createObjectURL(data);
-            setImageLoadState({ url: message.imageUrl, src: objectUrl, failed: false });
-        }).catch(() => {
-            if (!disposed) setImageLoadState({ url: message.imageUrl, src: "", failed: true });
-        });
-        return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-    }, [message.imageUrl]);
-
-    useEffect(() => {
-        if (!attachment?.url || !attachment?.type?.startsWith("image/")) {
-            return undefined;
+    const closeImagePreview = useCallback(() => {
+        if (!previewImage || previewClosing) return;
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+            setPreviewImage(null);
+            return;
         }
-        let objectUrl;
-        let disposed = false;
-        api.get(attachment.url, { responseType: "blob" }).then(({ data }) => {
-            if (disposed || !data.type?.startsWith("image/")) return;
-            objectUrl = URL.createObjectURL(data);
-            setAttachmentImageSrc(objectUrl);
-        }).catch(() => setAttachmentImageSrc(""));
-        return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-    }, [attachment?.url, attachment?.type]);
+        setPreviewClosing(true);
+        previewCloseTimerRef.current = window.setTimeout(() => {
+            setPreviewImage(null);
+            setPreviewClosing(false);
+            previewCloseTimerRef.current = null;
+        }, 160);
+    }, [previewClosing, previewImage]);
+    useEffect(() => {
+        closePreviewRef.current = closeImagePreview;
+    }, [closeImagePreview]);
+
+    useEffect(() => () => window.clearTimeout(previewCloseTimerRef.current), []);
+    useEffect(() => {
+        if (!previewImage) return undefined;
+        const previousFocus = document.activeElement;
+        const previousOverflow = document.body.style.overflow;
+        const onKeyDown = (event) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                closePreviewRef.current?.();
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const focusable = [...(previewDialogRef.current?.querySelectorAll("button:not(:disabled)") || [])];
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === previewDialogRef.current)) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        };
+        document.body.style.overflow = "hidden";
+        window.addEventListener("keydown", onKeyDown);
+        requestAnimationFrame(() => previewDialogRef.current?.querySelector("button:not(:disabled)")?.focus());
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+            previousFocus?.focus?.();
+        };
+    }, [previewImage]);
+
+    const copyPreviewImage = async () => {
+        const { blob } = previewImage;
+        try {
+            if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+                throw new Error("Image clipboard writing is unsupported.");
+            }
+            await navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]);
+            setPreviewFeedback("Image copied to clipboard.");
+        } catch {
+            setPreviewFeedback("This browser cannot copy images to the clipboard. Use Download to save it.");
+        }
+    };
+
+    const sharePreviewImage = async () => {
+        const { blob, filename } = previewImage;
+        const file = new File([blob], withImageExtension(filename, blob), { type: blob.type || "image/png" });
+        try {
+            if (!navigator.share || !navigator.canShare?.({ files: [file] })) {
+                throw new Error("Image sharing is unsupported.");
+            }
+            await navigator.share({ files: [file], title: "AXEL image" });
+            setPreviewFeedback("Image shared.");
+        } catch (error) {
+            if (error?.name === "AbortError") return;
+            if (error?.message === "Image sharing is unsupported.") {
+                downloadImageBlob(blob, filename);
+                setPreviewFeedback("Sharing is unavailable here, so the image was downloaded instead.");
+                return;
+            }
+            setPreviewFeedback("The image could not be shared. Try Download instead.");
+        }
+    };
+
+    const downloadPreviewImage = () => {
+        try {
+            downloadImageBlob(previewImage.blob, previewImage.filename);
+            setPreviewFeedback("Image download started.");
+        } catch {
+            setPreviewFeedback("The image could not be downloaded. Please try again.");
+        }
+    };
 
 
     // =================================================
@@ -189,32 +298,8 @@ const MessageBubble = ({
     // =================================================
 
     const handleDownload = () => {
-
-        if (!attachment?.url) return;
-
-
-        const link =
-            document.createElement("a");
-
-
-        link.href =
-            attachment.url;
-
-
-        link.download =
-            attachment.name ||
-            "download";
-
-
-        document.body.appendChild(
-            link
-        );
-
-        link.click();
-
-        document.body.removeChild(
-            link
-        );
+        if (!attachmentImage.blob) return;
+        downloadImageBlob(attachmentImage.blob, attachment.name || `axel-attachment-${message.id}`);
     };
 
 
@@ -223,14 +308,11 @@ const MessageBubble = ({
     // =================================================
 
     const handleOpen = () => {
-
-        if (!attachment?.url) return;
-
-
-        window.open(
-            attachment.url,
-            "_blank",
-            "noopener,noreferrer"
+        openImagePreview(
+            attachmentImage.src,
+            attachmentImage.blob,
+            attachment.name || `axel-attachment-${message.id}`,
+            attachment.name || "Uploaded image",
         );
     };
 
@@ -240,7 +322,7 @@ const MessageBubble = ({
     // =================================================
 
     return (
-
+        <>
         <div
             className={`group mb-6 flex ${
                 isUser
@@ -329,20 +411,24 @@ const MessageBubble = ({
                                             "
                                         >
 
-                                            {attachmentImageSrc && <img
-                                                src={attachmentImageSrc}
-                                                alt={
-                                                    attachment.name ||
-                                                    "Uploaded image"
-                                                }
-                                                className="
-                                                    block
-                                                    max-h-[380px]
-                                                    max-w-full
-                                                    rounded-2xl
-                                                    object-contain
-                                                "
-                                            />}
+                                            {attachmentImageSrc && <button
+                                                type="button"
+                                                onClick={() => openImagePreview(
+                                                    attachmentImageSrc,
+                                                    attachmentImage.blob,
+                                                    attachment.name || `axel-attachment-${message.id}`,
+                                                    attachment.name || "Uploaded image",
+                                                )}
+                                                aria-label={`Open ${attachment.name || "uploaded image"} in full-screen preview`}
+                                                title="Open image preview"
+                                                className="block max-w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+                                            >
+                                                <img
+                                                    src={attachmentImageSrc}
+                                                    alt={attachment.name || "Uploaded image"}
+                                                    className="block max-h-[380px] max-w-full rounded-2xl object-contain"
+                                                />
+                                            </button>}
 
                                         </div>
 
@@ -390,7 +476,7 @@ const MessageBubble = ({
                                                     size={12}
                                                 />
 
-                                                Open
+                                                    Preview
 
                                             </button>
 
@@ -729,7 +815,7 @@ const MessageBubble = ({
                         message.type === "image" ? (
                             <div className="space-y-2">
                                 {message.imageQuota && <ImageQuota quota={message.imageQuota} />}
-                                {message.generating || (message.imageUrl && !imageSrc && !imageLoadFailed) ? (
+                                {message.generating || (message.imageUrl && generatedImage.loading) ? (
                                     <div
                                         role="status"
                                         aria-label="Creating your image"
@@ -751,7 +837,7 @@ const MessageBubble = ({
                                             </div>
                                         </div>
                                     </div>
-                                ) : message.failed || imageLoadFailed ? (
+                                ) : message.failed ? (
                                     <div
                                         role="alert"
                                         className="flex w-full max-w-[28rem] items-center justify-center overflow-hidden rounded-2xl border border-[#E5E0D8] bg-[#F3F1EC] p-6 text-center dark:border-[#36322E] dark:bg-[#242220]"
@@ -760,9 +846,7 @@ const MessageBubble = ({
                                         <div className="flex max-w-sm flex-col items-center gap-3">
                                             <AlertCircle size={24} className="text-[#B45345] dark:text-[#F28B82]" />
                                             <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F3EF]">Generation failed</p>
-                                            <p className="text-sm text-[#44403C] dark:text-[#D4CECA]">
-                                                {message.failed ? message.content : "Could not load the saved image."}
-                                            </p>
+                                            <p className="text-sm text-[#44403C] dark:text-[#D4CECA]">{message.content}</p>
                                             {message.alternativeReason && <p className="text-xs text-[#78716C] dark:text-[#9E9790]">{message.alternativeReason}</p>}
                                             {message.canSwitchToNvidia ? (
                                                 <button type="button" onClick={() => onSwitchToNvidia?.(message)} className="rounded-lg bg-[#0F766E] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]">Switch to NVIDIA</button>
@@ -771,14 +855,39 @@ const MessageBubble = ({
                                             )}
                                         </div>
                                     </div>
+                                ) : imageLoadFailed ? (
+                                    <div
+                                        role="alert"
+                                        className="flex w-full max-w-[28rem] items-center justify-center overflow-hidden rounded-2xl border border-[#E5E0D8] bg-[#F3F1EC] p-6 text-center dark:border-[#36322E] dark:bg-[#242220]"
+                                        style={{ aspectRatio: message.aspectRatio?.replace(":", " / ") || "1 / 1" }}
+                                    >
+                                        <div className="flex max-w-sm flex-col items-center gap-3">
+                                            <AlertCircle size={24} className="text-[#B45345] dark:text-[#F28B82]" />
+                                            <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F3EF]">Image unavailable</p>
+                                            <p className="text-sm text-[#44403C] dark:text-[#D4CECA]">
+                                                {generatedImage.error?.response?.status === 401
+                                                    ? "Your session has expired. Sign in again, then retry loading this image."
+                                                    : "The saved image could not be loaded. Check your connection and try again."}
+                                            </p>
+                                            <button type="button" onClick={generatedImage.retry} className="rounded-lg bg-[#0F766E] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#0D645D] dark:bg-[#14B8A6] dark:text-[#181716] dark:hover:bg-[#2DD4BF]">Try loading again</button>
+                                        </div>
+                                    </div>
                                 ) : imageSrc ? (
                                     <div className="w-full max-w-[28rem]">
-                                        <img
-                                            src={imageSrc}
-                                            alt="Generated image"
-                                            className="axel-generated-image block w-full rounded-2xl border border-[#E5E0D8] object-contain dark:border-[#36322E]"
-                                            style={{ aspectRatio: message.aspectRatio?.replace(":", " / ") || "1 / 1" }}
-                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => openImagePreview(imageSrc, generatedImage.blob, `axel-image-${message.id}`, "Generated image")}
+                                            aria-label="Open generated image in full-screen preview"
+                                            title="Open image preview"
+                                            className="block w-full cursor-zoom-in rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+                                        >
+                                            <img
+                                                src={imageSrc}
+                                                alt="Generated image"
+                                                className="axel-generated-image block w-full rounded-2xl border border-[#E5E0D8] object-contain dark:border-[#36322E]"
+                                                style={{ aspectRatio: message.aspectRatio?.replace(":", " / ") || "1 / 1" }}
+                                            />
+                                        </button>
                                         <p className="mt-2 text-xs text-[#78716C] dark:text-[#9E9790]">Image generated.</p>
                                     </div>
                                 ) : null}
@@ -786,7 +895,7 @@ const MessageBubble = ({
                         ) : (
                             <>
                                 {message.imageQuota && <ImageQuota quota={message.imageQuota} />}
-                                {imageSrc && <img src={imageSrc} alt={message.content || "Generated image"} className="mb-3 max-h-[70vh] max-w-full rounded-2xl border border-[#E5E0D8] object-contain dark:border-[#36322E]" />}
+                                {imageSrc && <button type="button" onClick={() => openImagePreview(imageSrc, generatedImage.blob, `axel-image-${message.id}`, "Generated image")} aria-label="Open generated image in full-screen preview" title="Open image preview" className="mb-3 block max-w-full cursor-zoom-in rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"><img src={imageSrc} alt={message.content || "Generated image"} className="max-h-[70vh] max-w-full rounded-2xl border border-[#E5E0D8] object-contain dark:border-[#36322E]" /></button>}
                             {message.content && (
 
                             <div
@@ -925,6 +1034,45 @@ const MessageBubble = ({
             </div>
 
         </div>
+        {previewImage && createPortal(
+            <div
+                className={`axel-image-viewer fixed inset-0 z-[120] flex items-center justify-center bg-[#11100F]/95 px-3 pb-5 pt-20 text-white backdrop-blur-sm sm:px-6 sm:pb-6 sm:pt-24 ${previewClosing ? "axel-image-viewer-closing" : ""}`}
+                onClick={(event) => {
+                    if (event.target === event.currentTarget) closeImagePreview();
+                }}
+            >
+                <div
+                    ref={previewDialogRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={`${previewImage.label} preview`}
+                    tabIndex={-1}
+                    className="absolute inset-0 flex items-center justify-center outline-none"
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) closeImagePreview();
+                    }}
+                >
+                    <div className="absolute left-3 right-3 top-3 z-10 flex items-center justify-between sm:left-6 sm:right-6 sm:top-5">
+                        <button type="button" onClick={closeImagePreview} title="Back to chat" aria-label="Back to chat and close image preview" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/90 transition hover:bg-white/20 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><ArrowLeft size={20} /></button>
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                            <button type="button" onClick={copyPreviewImage} title="Copy image" aria-label="Copy image to clipboard" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/90 transition hover:bg-white/20 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Copy size={18} /><span className="sr-only">Copy</span></button>
+                            <button type="button" onClick={sharePreviewImage} title="Share image" aria-label="Share image" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/90 transition hover:bg-white/20 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Share2 size={18} /><span className="sr-only">Share</span></button>
+                            <button type="button" onClick={downloadPreviewImage} title="Download image" aria-label="Download image" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/90 transition hover:bg-white/20 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Download size={18} /><span className="sr-only">Download</span></button>
+                        </div>
+                    </div>
+                    <img
+                        src={previewImage.src}
+                        alt={previewImage.label}
+                        draggable="false"
+                        className={`axel-image-viewer-image max-h-[calc(100dvh-7.5rem)] max-w-[calc(100vw-1.5rem)] select-none object-contain sm:max-h-[calc(100dvh-8rem)] sm:max-w-[calc(100vw-3rem)] ${previewClosing ? "axel-image-viewer-image-closing" : ""}`}
+                        onClick={(event) => event.stopPropagation()}
+                    />
+                    {previewFeedback && <div role="status" aria-live="polite" className="absolute bottom-4 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-white/15 bg-[#252321] px-4 py-2 text-center text-sm text-white shadow-lg sm:bottom-6">{previewFeedback}</div>}
+                </div>
+            </div>,
+            document.body,
+        )}
+        </>
     );
 };
 

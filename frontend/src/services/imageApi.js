@@ -1,5 +1,29 @@
 import api from "./api";
 
+export const fetchAuthenticatedImage = async (imageUrl, { signal } = {}) => {
+    if (!imageUrl || /^(?:blob:|data:)/i.test(imageUrl)) {
+        throw new Error("This image does not have a persistent authenticated URL.");
+    }
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(imageUrl, api.defaults.baseURL);
+    } catch {
+        throw new Error("The saved image URL is invalid.");
+    }
+    if (!/^\/(?:generated-images|attachments)\//.test(parsedUrl.pathname)) {
+        throw new Error("The saved image URL is not an authenticated AXEL image route.");
+    }
+    // Route old absolute localhost/production URLs through the current API host. The
+    // JWT is therefore never sent to a host taken from persisted conversation data.
+    const sessionId = parsedUrl.searchParams.get("session_id");
+    const relativeUrl = `${parsedUrl.pathname}${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ""}`;
+    const { data } = await api.get(relativeUrl, { responseType: "blob", signal });
+    if (!data?.type?.startsWith("image/")) {
+        throw new Error("The image service returned an invalid image response.");
+    }
+    return data;
+};
+
 export const checkImageEligibility = async (provider, signal) => {
     const response = await api.get("/image-generation/eligibility", {
         params: { provider },

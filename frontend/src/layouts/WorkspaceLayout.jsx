@@ -343,6 +343,7 @@ const WorkspaceLayout = ({
           {/* CHAT WINDOW */}
           {hasMessages && (
             <ChatWindow
+              key={activeChatId || "no-active-chat"}
               messages={messages}
               isTyping={isTyping}
               onEdit={(message, text) => {

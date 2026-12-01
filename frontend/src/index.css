@@ -671,6 +671,19 @@ html.dark .border-blue-800 {
 .axel-generated-image {
   animation: axel-image-reveal .24s ease-out both;
 }
+.axel-image-viewer {
+  animation: axel-image-viewer-fade .16s ease-out both;
+}
+.axel-image-viewer-image {
+  animation: axel-image-viewer-image .2s cubic-bezier(.2,.75,.25,1) both;
+}
+.axel-image-viewer-closing {
+  animation: axel-image-viewer-fade-out .16s ease-in both;
+  pointer-events: none;
+}
+.axel-image-viewer-image-closing {
+  animation: axel-image-viewer-image-out .16s ease-in both;
+}
 @keyframes axel-image-shimmer {
   to { transform: translateX(100%); }
 }
@@ -690,6 +703,22 @@ html.dark .border-blue-800 {
   from { opacity: 0; transform: scale(.99); }
   to { opacity: 1; transform: scale(1); }
 }
+@keyframes axel-image-viewer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes axel-image-viewer-image {
+  from { opacity: 0; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes axel-image-viewer-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes axel-image-viewer-image-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.985); }
+}
 .dark .axel-image-loading-surface::before {
   background:
     radial-gradient(ellipse at 50% 42%, rgba(20, 184, 166, .12), transparent 48%),
@@ -708,7 +737,11 @@ html.dark .border-blue-800 {
   .axel-image-orb,
   .axel-image-orb-ring,
   .axel-image-orb-sparkle,
-  .axel-generated-image {
+  .axel-generated-image,
+  .axel-image-viewer,
+  .axel-image-viewer-image,
+  .axel-image-viewer-closing,
+  .axel-image-viewer-image-closing {
     animation: none;
   }
 }
