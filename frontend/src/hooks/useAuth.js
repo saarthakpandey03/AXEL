@@ -1,6 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { endSession, signin } from "../services/authApi";
-import { notifyAccountChanging, removeAccountStorageItem } from "../utils/accountStorage";
+import {
+    consumeSessionReturnContext,
+    notifyAccountChanging,
+    removeAccountStorageItem,
+    setAccountStorageItem,
+} from "../utils/accountStorage";
 
 const useAuth = () => {
 
@@ -11,6 +16,7 @@ const useAuth = () => {
         try {
 
             const data = await signin(formData);
+            const returnContext = consumeSessionReturnContext(data.access_token);
 
             notifyAccountChanging();
 
@@ -24,12 +30,18 @@ const useAuth = () => {
                 JSON.stringify(data.user)
             );
 
-            // Start in a fresh conversation while preserving this account's history.
-            removeAccountStorageItem("session_id");
-            removeAccountStorageItem("active_chat_id");
-            removeAccountStorageItem("axel_messages");
-
-            navigate("/workspace");
+            if (returnContext) {
+                if (returnContext.activeChatId) {
+                    setAccountStorageItem("active_chat_id", returnContext.activeChatId);
+                }
+                navigate(returnContext.path, { replace: true });
+            } else {
+                // A normal sign-in starts in a fresh conversation while preserving history.
+                removeAccountStorageItem("session_id");
+                removeAccountStorageItem("active_chat_id");
+                removeAccountStorageItem("axel_messages");
+                navigate("/workspace");
+            }
 
             return data;
 

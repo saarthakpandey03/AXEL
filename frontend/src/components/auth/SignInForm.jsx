@@ -1,6 +1,6 @@
 import { useState } from "react";
 import AuthFooter from "./AuthFooter";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
     Mail,
@@ -25,6 +25,8 @@ const SignInForm = () => {
     const [showPassword, setShowPassword] = useState(false);
 
     const { login } = useAuth();
+    const [searchParams] = useSearchParams();
+    const sessionExpired = searchParams.get("reason") === "session-expired";
 
 
     // =========================
@@ -147,6 +149,12 @@ const SignInForm = () => {
                 <p className="mt-2.5 text-base leading-relaxed text-[#78716C] dark:text-[#9E9790]">
                     Sign in to your minimal AI workspace and continue your conversations.
                 </p>
+
+                {sessionExpired && (
+                    <div role="status" className="mt-5 rounded-xl border border-[#E5E0D8] bg-[#F3F1EC] p-3 text-sm font-medium text-[#44403C] dark:border-[#36322E] dark:bg-[#1E1C1A] dark:text-[#D4CECA]">
+                        Your session has expired. Please sign in again.
+                    </div>
+                )}
 
                 <form
                     onSubmit={handleSubmit}

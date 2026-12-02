@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Home, Menu, Sparkles, X, MessageCircleDashed, Code2, FileText, Braces, Lightbulb } from "lucide-react";
+import { Home, Menu, X, MessageCircleDashed, Code2, FileText, Braces, Lightbulb } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import SearchModal from "../components/workspace/SearchModal";
 import Sidebar from "../components/workspace/Sidebar";
@@ -8,6 +8,7 @@ import ChatWindow from "../components/chat/ChatWindow";
 import ChatInput from "../components/chat/ChatInput";
 import WelcomeScreen from "../components/chat/WelcomeScreen";
 import ThemeToggle from "../components/ThemeToggle";
+import BrandLogo from "../components/BrandLogo";
 import ProfileModal from "../profile/ProfileModal";
 import { getAccountStorageKey } from "../utils/accountStorage";
 import { endSession } from "../services/authApi";
@@ -164,19 +165,7 @@ const WorkspaceLayout = ({
                   p-4
                 "
               >
-                <span
-                  className="
-                    flex
-                    items-center
-                    gap-2
-                    text-base
-                    font-bold
-                    text-[#1C1917] dark:text-[#F5F3EF]
-                  "
-                >
-                  <Sparkles size={18} className="text-[#0F766E] dark:text-[#14B8A6]" />
-                  AXEL
-                </span>
+                <BrandLogo variant="symbol" className="h-8 w-12 shrink-0" />
 
                 <button
                   type="button"
@@ -265,20 +254,7 @@ const WorkspaceLayout = ({
             <Menu size={20} />
           </button>
 
-          <span
-            className="
-              ml-2
-              flex
-              items-center
-              gap-2
-              text-base
-              font-bold
-              text-[#1C1917] dark:text-[#F5F3EF]
-            "
-          >
-            <Sparkles size={17} className="text-[#0F766E] dark:text-[#14B8A6]" />
-            AXEL
-          </span>
+          <BrandLogo variant="symbol" className="ml-2 h-7 w-10 shrink-0" />
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <button

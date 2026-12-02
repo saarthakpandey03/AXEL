@@ -198,15 +198,6 @@ html.dark .axel-primary-button {
   line-height: 1.7 !important;
 }
 
-.axel-ai-avatar {
-  background: var(--axel-primary) !important;
-  color: #FFFFFF !important;
-}
-
-html.dark .axel-ai-avatar {
-  color: #181716 !important;
-}
-
 .axel-chat-timestamp {
   color: var(--axel-timestamp) !important;
   font-size: 11px;
@@ -335,13 +326,11 @@ html.dark .axel-sidebar .axel-new-chat {
   background: var(--axel-surface-hover) !important;
 }
 
-.axel-sidebar-logo,
 .axel-sidebar-avatar {
   background: var(--axel-primary) !important;
   color: #FFFFFF !important;
 }
 
-html.dark .axel-sidebar-logo,
 html.dark .axel-sidebar-avatar {
   color: #181716 !important;
 }

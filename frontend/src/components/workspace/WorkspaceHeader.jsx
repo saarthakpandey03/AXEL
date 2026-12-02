@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ThemeToggle from "../ThemeToggle";
+import BrandLogo from "../BrandLogo";
 
 const WorkspaceHeader = ({ onSettings }) => {
     const navigate = useNavigate();
@@ -35,34 +36,9 @@ const WorkspaceHeader = ({ onSettings }) => {
                 LEFT
             ================================================= */}
 
-            <div className="min-w-0">
-
-                <h1
-                    className="
-                        text-lg
-                        font-bold
-                        tracking-tight
-                        text-[#1C1917]
-                        dark:text-[#F5F3EF]
-                        sm:text-xl
-                    "
-                >
-                    AXEL
-                </h1>
-
-                <p
-                    className="
-                        hidden
-                        text-xs
-                        font-medium
-                        text-[#78716C]
-                        dark:text-[#9E9790]
-                        sm:block
-                    "
-                >
-                    AI Workspace
-                </p>
-
+            <div className="flex min-w-0 items-center gap-2.5">
+                <BrandLogo variant="full" className="h-12 w-12 shrink-0" />
+                <p className="hidden text-xs font-medium text-[#78716C] dark:text-[#9E9790] sm:block">AI Workspace</p>
             </div>
 
 

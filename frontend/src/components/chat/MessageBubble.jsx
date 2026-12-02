@@ -21,6 +21,7 @@ import remarkGfm from "remark-gfm";
 import { useSettings } from "../../context/SettingsContext";
 import { cancelSpeech, pauseSpeech, resumeSpeech, speakResponse } from "../../utils/speechSynthesis";
 import useAuthenticatedImage from "../../hooks/useAuthenticatedImage";
+import BrandLogo from "../BrandLogo";
 
 function ImageQuota({ quota }) {
     const [time, setTime] = useState(Date.now);
@@ -338,24 +339,16 @@ const MessageBubble = ({
             {!isUser && (
 
                 <div
-                    className="axel-ai-avatar
-                        mr-3
+                    className="mr-3
                         flex
                         h-8
                         w-8
                         shrink-0
                         items-center
                         justify-center
-                        rounded-full
-                        bg-[#0F766E]
-                        font-bold
-                        text-xs
-                        text-white
-                        dark:bg-[#14B8A6]
-                        dark:text-[#181716]
                     "
                 >
-                    A
+                    <BrandLogo variant="symbol" className="block h-6 w-8 bg-transparent" />
                 </div>
 
             )}

@@ -1,5 +1,6 @@
 import AuthBranding from "./AuthBranding";
 import ThemeToggle from "../ThemeToggle";
+import BrandLogo from "../BrandLogo";
 
 const AuthLayout = ({
   children,
@@ -24,9 +25,9 @@ const AuthLayout = ({
 
       {/* Mobile Logo */}
 
-      <div className="absolute top-6 left-6 z-50 lg:hidden">
-        <h1 className="text-2xl font-black tracking-tight text-[#1C1917] dark:text-[#F5F3EF]">AXEL</h1>
-        <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#9E9790]">Your AI Workspace</p>
+      <div className="absolute top-4 left-5 z-50 flex items-center gap-2 lg:hidden">
+        <BrandLogo variant="full" className="h-14 w-14 shrink-0" />
+        <p className="text-xs text-[#78716C] dark:text-[#9E9790]">Your AI Workspace</p>
       </div>
 
       <div className="relative grid min-h-screen lg:grid-cols-2">

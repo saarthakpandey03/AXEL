@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   Menu,
@@ -8,39 +8,29 @@ import {
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import ThemeToggle from "../ThemeToggle";
 import { endSession } from "../../services/authApi";
+import BrandLogo from "../BrandLogo";
 
 const Navbar = () => {
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [user, setUser] = useState(null);
-
-  // =====================================================
-  // LOAD LOGGED-IN USER
-  // =====================================================
-
-  useEffect(() => {
+  const [user, setUser] = useState(() => {
     const token = localStorage.getItem("token");
-
-    if (!token) {
-      setUser(null);
-      return;
-    }
+    if (!token) return null;
 
     const savedUser =
       localStorage.getItem("user") ||
       localStorage.getItem("current_user");
 
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch (error) {
-        console.warn("Failed to parse local user profile", error?.name || "unknown");
-        setUser(null);
-      }
+    if (!savedUser) return null;
+    try {
+      return JSON.parse(savedUser);
+    } catch (error) {
+      console.warn("Failed to parse local user profile", error?.name || "unknown");
+      return null;
     }
-  }, []);
+  });
 
   // =====================================================
   // GET USER INITIAL
@@ -145,35 +135,10 @@ const Navbar = () => {
               setMenuOpen(false);
               setProfileOpen(false);
             }}
-            className="leading-tight group"
+            className="group flex items-center gap-2.5"
           >
-
-            <h1
-              className="
-                text-2xl
-                font-black
-                tracking-tight
-                text-[#1C1917]
-
-                dark:text-[#F5F3EF]
-
-                sm:text-3xl
-              "
-            >
-              AXEL
-            </h1>
-
-            <p
-              className="
-                text-xs
-                font-medium
-                text-[#78716C]
-
-                dark:text-[#9E9790]
-              "
-            >
-              AI Workspace
-            </p>
+            <BrandLogo variant="full" className="h-14 w-14 shrink-0 transition-opacity group-hover:opacity-90" />
+            <span className="hidden text-xs font-medium text-[#78716C] dark:text-[#9E9790] sm:block">AI Workspace</span>
 
           </Link>
 

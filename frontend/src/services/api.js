@@ -1,5 +1,5 @@
 import axios from "axios";
-import { expireAuthenticationStorage } from "../utils/accountStorage";
+import { expireAuthenticationStorage, saveSessionReturnContext } from "../utils/accountStorage";
 import { createSingleFlight } from "./refreshCoordinator";
 
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, "");
@@ -111,16 +111,17 @@ api.interceptors.response.use(
         try {
             const accessToken = await refreshAccessToken(failedToken);
             if (failedToken && tokenSubject(accessToken) !== tokenSubject(failedToken)) {
+                error.axelRefreshFailure = "account-changed";
                 return Promise.reject(error);
             }
             originalRequest.headers = originalRequest.headers || {};
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
             return api.request(originalRequest);
         } catch (refreshError) {
-            if (
-                [401, 403].includes(refreshError.response?.status) &&
-                localStorage.getItem("token") === failedToken
-            ) {
+            const refreshRejected = refreshError.response?.status === 401;
+            error.axelRefreshFailure = refreshRejected ? "invalid" : "unavailable";
+            if (refreshRejected && localStorage.getItem("token") === failedToken) {
+                saveSessionReturnContext(failedToken);
                 expireAuthenticationStorage();
                 if (typeof window !== "undefined" && window.location.pathname !== "/signin") {
                     window.location.replace("/signin?reason=session-expired");

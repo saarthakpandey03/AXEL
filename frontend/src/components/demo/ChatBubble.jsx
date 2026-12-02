@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
 import {
-  Bot,
   User,
   CheckCircle2,
 } from "lucide-react";
+import BrandLogo from "../BrandLogo";
 
 const steps = [
   "Reading Repository",
@@ -202,25 +202,7 @@ const ChatBubble = () => {
 
             <div className="mb-5 flex items-center gap-3">
 
-              <div
-                className="
-                  flex
-                  h-10
-                  w-10
-                  shrink-0
-                  items-center
-                  justify-center
-                  rounded-full
-                  bg-[#0F766E]
-                  text-white
-                  shadow-sm
-
-                  dark:bg-[#14B8A6]
-                  dark:text-[#181716]
-                "
-              >
-                <Bot size={18} />
-              </div>
+              <BrandLogo variant="symbol" className="h-9 w-11 shrink-0" />
 
               <div>
 

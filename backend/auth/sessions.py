@@ -13,12 +13,21 @@ from backend.auth.security import create_access_token
 from backend.database.mongo import db, users_collection
 
 refresh_sessions = db["auth_refresh_sessions"]
-REFRESH_TOKEN_DAYS = 14
-SESSION_FAMILY_DAYS = 30
+# Rotate after access-token expiry and extend this idle window on valid use,
+# while the family deadline remains the hard maximum for the session.
+REFRESH_TOKEN_DAYS = 30
+SESSION_FAMILY_DAYS = 90
 
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Motor/PyMongo returns BSON datetimes as naive UTC unless tz_aware is enabled."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 async def ensure_refresh_indexes() -> None:
@@ -68,13 +77,19 @@ async def rotate_refresh_session(refresh_token: str):
     token_hash = _token_hash(refresh_token)
     current = await refresh_sessions.find_one(
         {"token_hash": token_hash, "revoked": False, "expires_at": {"$gt": now}},
-        {"family_expires_at": 1},
+        {"family_expires_at": 1, "created_at": 1},
     )
     next_token = secrets.token_urlsafe(48)
     next_hash = _token_hash(next_token)
     record = None
     if current:
-        expires_at = min(now + timedelta(days=REFRESH_TOKEN_DAYS), current["family_expires_at"])
+        family_expires_at = _as_utc(current["family_expires_at"])
+        created_at = current.get("created_at")
+        if created_at:
+            # Extend legacy 30-day families to the new 90-day absolute limit,
+            # still measured from original sign-in rather than from this refresh.
+            family_expires_at = _as_utc(created_at) + timedelta(days=SESSION_FAMILY_DAYS)
+        expires_at = min(now + timedelta(days=REFRESH_TOKEN_DAYS), family_expires_at)
         record = await refresh_sessions.find_one_and_update(
             {"token_hash": token_hash, "revoked": False, "expires_at": {"$gt": now}},
             {
@@ -82,6 +97,7 @@ async def rotate_refresh_session(refresh_token: str):
                     "token_hash": next_hash,
                     "last_rotated_at": now,
                     "expires_at": expires_at,
+                    "family_expires_at": family_expires_at,
                 },
                 "$push": {"recent_token_hashes": {"$each": [token_hash], "$slice": -8}},
             },
@@ -104,14 +120,14 @@ async def rotate_refresh_session(refresh_token: str):
         user = await users_collection.find_one({"_id": ObjectId(record["user_id"])})
     except Exception:
         user = None
-    if not user or record["family_expires_at"] <= now:
+    if not user or _as_utc(record["family_expires_at"]) <= now:
         await refresh_sessions.update_many(
             {"family_id": record["family_id"], "revoked": False},
             {"$set": {"revoked": True, "revoked_at": now}},
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session refresh is invalid. Please sign in again.")
 
-    expires_at = record["expires_at"]
+    expires_at = _as_utc(record["expires_at"])
     access_token = create_access_token({"user_id": record["user_id"], "email": user["email"]})
     return access_token, next_token, expires_at
 

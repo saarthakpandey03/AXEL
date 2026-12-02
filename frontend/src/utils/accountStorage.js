@@ -1,4 +1,5 @@
 const ACCOUNT_CHANGE_KEY = "axel_account_change";
+const SESSION_RETURN_CONTEXT_KEY = "axel_session_return_context";
 
 function decodeTokenUserId(token) {
     try {
@@ -10,6 +11,44 @@ function decodeTokenUserId(token) {
     } catch {
         return null;
     }
+}
+
+export function saveSessionReturnContext(token) {
+    if (typeof window === "undefined") return;
+    const userId = decodeTokenUserId(token);
+    if (!userId) return;
+
+    try {
+        const activeChatKey = getAccountStorageKey("active_chat_id", userId);
+        const context = {
+            userId,
+            // The protected app currently has a single workspace route; chat identity
+            // stays in session storage instead of appearing in the redirect URL.
+            path: "/workspace",
+            activeChatId: activeChatKey ? localStorage.getItem(activeChatKey) : null,
+        };
+        sessionStorage.setItem(SESSION_RETURN_CONTEXT_KEY, JSON.stringify(context));
+    } catch {
+        // Session restoration is best-effort; authentication can still continue safely.
+    }
+}
+
+export function consumeSessionReturnContext(newAccessToken) {
+    if (typeof window === "undefined") return null;
+    let context;
+    try {
+        context = JSON.parse(sessionStorage.getItem(SESSION_RETURN_CONTEXT_KEY) || "null");
+        sessionStorage.removeItem(SESSION_RETURN_CONTEXT_KEY);
+    } catch {
+        return null;
+    }
+
+    const newUserId = decodeTokenUserId(newAccessToken);
+    if (!context?.userId || context.userId !== newUserId) return null;
+    return {
+        path: "/workspace",
+        activeChatId: typeof context.activeChatId === "string" ? context.activeChatId : null,
+    };
 }
 
 /**
@@ -81,6 +120,11 @@ export function clearAuthenticationStorage() {
     ["token", "access_token", "refresh_token", "user", "current_user"].forEach((key) => {
         localStorage.removeItem(key);
     });
+    try {
+        sessionStorage.removeItem(SESSION_RETURN_CONTEXT_KEY);
+    } catch {
+        // Authentication cleanup must still complete if session storage is unavailable.
+    }
 }
 
 // Expiry keeps account-partitioned drafts and conversations intact so they are

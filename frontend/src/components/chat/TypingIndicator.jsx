@@ -1,12 +1,12 @@
+import BrandLogo from "../BrandLogo";
+
 const TypingIndicator = () => {
 
     return (
 
         <div className="mb-6 flex gap-3">
 
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-xs font-bold text-white dark:bg-[#14B8A6] dark:text-[#181716]">
-                A
-            </div>
+            <BrandLogo variant="symbol" className="h-7 w-8 shrink-0" />
 
             <div>
 

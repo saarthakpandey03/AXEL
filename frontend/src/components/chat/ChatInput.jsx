@@ -30,6 +30,11 @@ import {
 
 const currentTimestamp = () => Date.now();
 const monotonicTime = () => performance.now();
+const isSessionAuthenticationError = (error) => {
+  if (error?.response?.status === 401) return true;
+  const detail = error?.response?.data?.detail;
+  return typeof detail === "string" && detail.toLowerCase().includes("axel session has expired");
+};
 const putMessage = (items, message) => items.some((item) => item.id === message.id)
   ? items.map((item) => item.id === message.id ? message : item)
   : [...items, message];
@@ -146,10 +151,27 @@ const ChatInput = ({
     return getAccountStorageItem("axel_provider") || "gemini";
   });
 
-  const [geminiModel, setGeminiModel] = useState("gemini-3.8-flash");
+  const [geminiModel, setGeminiModel] = useState(() =>
+    getAccountStorageItem("gemini_model") || "gemini-3.1-flash-lite"
+  );
   const [modelAvailability, setModelAvailability] = useState({});
   const [modelError, setModelError] = useState("");
+  const [modelPreferenceWarning, setModelPreferenceWarning] = useState("");
   const selectedModel = selectedProvider === "gemini" ? geminiModel : selectedProvider === "groq" ? "openai/gpt-oss-120b" : selectedProvider === "openai" ? "gpt-4o-mini" : "nvidia/nemotron-3.5-lightning-30b-a3b";
+  const loadSavedModelPreference = useCallback(async (signal) => {
+    try {
+      const { data } = await api.get("/api/settings/api-keys/chat-model", { signal });
+      if (signal?.aborted) return;
+      const model = data.model || "gemini-3.1-flash-lite";
+      setGeminiModel(model);
+      setAccountStorageItem("gemini_model", model);
+      setModelAvailability(data.availability || {});
+      setModelPreferenceWarning("");
+    } catch (error) {
+      if (signal?.aborted || isSessionAuthenticationError(error)) return;
+      setModelPreferenceWarning("Saved model preference is temporarily unavailable. Your current provider and model remain selected.");
+    }
+  }, []);
 
     const [imageMode, setImageMode] = useState(false);
   const [imageJobs, setImageJobs] = useState([]);
@@ -415,12 +437,10 @@ const ChatInput = ({
   }, [selectedProvider]);
 
   useEffect(() => {
-    let active = true;
-    api.get("/api/settings/api-keys/chat-model").then(({ data }) => {
-      if (active) { setGeminiModel(data.model); setModelAvailability(data.availability || {}); }
-    }).catch(() => { if (active) setModelError("Could not load your saved model preference."); });
-    return () => { active = false; };
-  }, []);
+    const controller = new AbortController();
+    queueMicrotask(() => loadSavedModelPreference(controller.signal));
+    return () => controller.abort();
+  }, [loadSavedModelPreference]);
 
   // =====================================================
   // PROVIDER CHANGE
@@ -435,7 +455,9 @@ const ChatInput = ({
     try {
       await api.put("/api/settings/api-keys/chat-model", { model });
       setGeminiModel(model);
-    } catch {
+      setAccountStorageItem("gemini_model", model);
+    } catch (error) {
+      if (isSessionAuthenticationError(error)) return;
       setModelError("Could not save your model preference. Please try again.");
     }
   };
@@ -466,9 +488,13 @@ const ChatInput = ({
       notify("AXEL", "Image ready. Describe the change you want to make.");
     } catch (error) {
       console.error("Could not load saved image for editing:", error.response?.status || error.name || "unknown");
-      notify("AXEL", error.response?.status === 401
-        ? "Your AXEL session has expired. Sign in again, then retry editing."
-        : "Could not load this image for editing. Please retry.");
+      if (isSessionAuthenticationError(error)) {
+        if (error.axelRefreshFailure === "unavailable") {
+          notify("Connection issue", "AXEL could not verify your session. Check your connection and try again.");
+        }
+        return;
+      }
+      notify("AXEL", "Could not load this image for editing. Please retry.");
     }
   };
 
@@ -741,6 +767,16 @@ const ChatInput = ({
             if (!isRequestCurrent()) return;
             console.error("Image generation request failed", error.response?.status || error.name || "unknown");
 
+            if (isSessionAuthenticationError(error)) {
+                if (activeConversationRef.current === sessionId) {
+                    setMessages((items) => items.filter((item) => item.id !== assistantMessageId));
+                }
+                if (error.axelRefreshFailure === "unavailable") {
+                    notify("Connection issue", "AXEL could not verify your session. Check your connection and try again.");
+                }
+                return;
+            }
+
             const detail = error.response?.data?.detail;
             const sourceImageUrl = detail?.source_image_url;
             const sourceAttachment = sourceImageUrl && sourceFile ? {
@@ -765,9 +801,7 @@ const ChatInput = ({
                 role: "assistant",
                 createdAt: currentTimestamp(),
                 attachment: sourceAttachment,
-                content: error.response?.status === 401
-                    ? "Your AXEL session has expired. Please sign in again, then retry image generation."
-                    : detail?.message || (typeof detail === "string" && detail) || error.response?.data?.message || error.message || "Image generation failed. Please retry.",
+                content: detail?.message || (typeof detail === "string" && detail) || error.response?.data?.message || error.message || "Image generation failed. Please retry.",
                 providerUnsupported: detail?.code === "IMAGE_PROVIDER_UNSUPPORTED" || detail?.code === "IMAGE_PLAN_NOT_ELIGIBLE",
                 canSwitchToNvidia: Boolean(detail?.alternative_available),
                 alternativeReason: detail?.alternative_reason !== detail?.message ? detail?.alternative_reason || "" : "",
@@ -1112,6 +1146,30 @@ const ChatInput = ({
 
       console.error("Chat request failed", error.response?.status || error.name || "unknown");
 
+      if (isSessionAuthenticationError(error)) {
+        if (isVisible()) {
+          if (partial) {
+            const partialMessage = {
+              id: assistantId,
+              role: "assistant",
+              createdAt: assistantTime,
+              content: partial,
+              interrupted: true,
+              failed: true,
+            };
+            setMessages((prev) => putMessage(prev, partialMessage));
+            updateRecentChat(sessionId, null, partialMessage, requestAccountId);
+          } else {
+            setMessages((prev) => prev.filter((item) => item.id !== assistantId));
+          }
+        }
+        if (error.axelRefreshFailure === "unavailable") {
+          notify("Connection issue", "AXEL could not verify your session. Check your connection and try again.");
+        }
+        if (voiceModeRef.current) deactivateVoiceMode();
+        return;
+      }
+
       if (userMessageAdded) {
         const errorMessage = {
           id: assistantId,
@@ -1172,9 +1230,13 @@ const ChatInput = ({
           handleGenerateImage(user.content, { user, assistant, file });
           return;
         }
-        notify("AXEL", error.response?.status === 401
-          ? "Your AXEL session has expired. Sign in again, then retry editing."
-          : "Could not reload the original image for retry.");
+        if (isSessionAuthenticationError(error)) {
+          if (error.axelRefreshFailure === "unavailable") {
+            notify("Connection issue", "AXEL could not verify your session. Check your connection and try again.");
+          }
+          return;
+        }
+        notify("AXEL", "Could not reload the original image for retry.");
         return;
       }
     }
@@ -1614,6 +1676,10 @@ const ChatInput = ({
               </div>
             </div>
             {modelError && <p role="alert" className="px-4 pb-2 text-xs text-red-600 dark:text-red-400">{modelError}</p>}
+            {modelPreferenceWarning && <div role="status" className="flex items-center justify-between gap-3 px-4 pb-2 text-xs text-[#78716C] dark:text-[#9E9790]">
+              <span>{modelPreferenceWarning}</span>
+              <button type="button" onClick={() => loadSavedModelPreference()} className="shrink-0 font-semibold text-[#0F766E] underline underline-offset-2 dark:text-[#14B8A6]">Retry</button>
+            </div>}
             {selectedProvider === "gemini" && <p className="px-4 pb-2 text-xs text-[#78716C] dark:text-[#9E9790]">{models.gemini.find((item) => item.value === selectedModel)?.description}</p>}
           </div>
 

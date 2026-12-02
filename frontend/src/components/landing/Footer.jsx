@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import BrandLogo from "../BrandLogo";
 
 const productLinks = [
   { label: "Features", to: "/features" },
@@ -59,13 +60,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-12">
           {/* Column 1 — AXEL */}
           <div className="max-w-xs">
-            <Link to="/" className="inline-block">
-              <span className="text-2xl font-black tracking-tight text-[#1C1917] dark:text-[#F5F3EF] sm:text-3xl">
-                AXEL
-              </span>
-              <span className="block text-xs font-medium text-[#78716C] dark:text-[#9E9790]">
-                AI Workspace
-              </span>
+            <Link to="/" aria-label="AXEL home" className="inline-block">
+              <BrandLogo variant="full" className="h-20 w-20" />
             </Link>
 
             <p className="mt-4 text-sm leading-relaxed text-[#78716C] dark:text-[#9E9790]">

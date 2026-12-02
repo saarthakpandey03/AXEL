@@ -5,6 +5,7 @@ from fastapi import (
     Request,
     Response,
 )
+from fastapi.responses import JSONResponse
 from datetime import datetime, timezone
 
 from backend.schemas.auth import (
@@ -60,6 +61,7 @@ def _set_refresh_cookie(response: Response, request: Request, token: str, expire
         "axel_refresh",
         token,
         max_age=max(0, int((expires_at - datetime.now(timezone.utc)).total_seconds())),
+        expires=expires_at,
         **settings,
     )
     if settings["secure"] and settings["samesite"] == "none":
@@ -72,6 +74,16 @@ def _set_refresh_cookie(response: Response, request: Request, token: str, expire
 def _require_trusted_origin(request: Request):
     if not trusted_origin(request.headers.get("origin")):
         raise HTTPException(status_code=403, detail="This session request has an untrusted origin.")
+
+
+def _delete_refresh_cookie(response: Response, request: Request):
+    settings = _cookie_settings(request)
+    response.delete_cookie("axel_refresh", **settings)
+    if settings["secure"] and settings["samesite"] == "none":
+        response.raw_headers = [
+            (key, value + b"; Partitioned" if key.lower() == b"set-cookie" and value.startswith(b"axel_refresh=") else value)
+            for key, value in response.raw_headers
+        ]
 
 
 @router.post(
@@ -134,7 +146,17 @@ async def signin(data: SigninRequest, request: Request, response: Response):
 async def refresh_session(request: Request, response: Response):
     _require_trusted_origin(request)
     refresh_token = request.cookies.get("axel_refresh")
-    access_token, next_refresh_token, expires_at = await rotate_refresh_session(refresh_token or "")
+    try:
+        access_token, next_refresh_token, expires_at = await rotate_refresh_session(refresh_token or "")
+    except HTTPException as error:
+        if error.status_code == status.HTTP_401_UNAUTHORIZED:
+            failed_response = JSONResponse(
+                status_code=error.status_code,
+                content={"detail": error.detail},
+            )
+            _delete_refresh_cookie(failed_response, request)
+            return failed_response
+        raise
     _set_refresh_cookie(response, request, next_refresh_token, expires_at)
     return {"access_token": access_token, "token_type": "bearer"}
 
@@ -143,10 +165,5 @@ async def refresh_session(request: Request, response: Response):
 async def logout_session(request: Request, response: Response):
     _require_trusted_origin(request)
     await revoke_refresh_session(request.cookies.get("axel_refresh"))
-    response.delete_cookie("axel_refresh", **_cookie_settings(request))
-    if _cookie_settings(request)["secure"]:
-        response.raw_headers = [
-            (key, value + b"; Partitioned" if key.lower() == b"set-cookie" and value.startswith(b"axel_refresh=") else value)
-            for key, value in response.raw_headers
-        ]
+    _delete_refresh_cookie(response, request)
     return {"success": True}
